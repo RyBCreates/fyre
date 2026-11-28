@@ -20,6 +20,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+type DifficultyFilter = RunEvent["difficulty"] | "all";
+
 export default function Index() {
   const router = useRouter();
 
@@ -36,14 +38,20 @@ export default function Index() {
   const [activities, setActivities] = useState<Activity[]>([]);
   const [runevents, setRunEvents] = useState<RunEvent[]>([]);
 
+  const [difficultyFilter, setDifficultyFilter] =
+    useState<DifficultyFilter>("all");
+
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+
+  const [isLoadingRuns, setIsLoadingRuns] = useState(false);
 
   const [pendingRunIds, setPendingRunIds] = useState<Set<string>>(new Set());
 
   const isSavingRef = useRef(false);
   const pendingJoinRequestsRef = useRef<Set<string>>(new Set());
   const isLoadingMoreRef = useRef(false);
+  const filterVersionRef = useRef(0);
 
   const value = `${miles} miles`;
   const detailValue = String(totalRuns);
@@ -169,39 +177,69 @@ export default function Index() {
   };
 
   const fetchRuns = useCallback(async () => {
-    const response = await fetch(`${BASE_URL}/runs`);
+    const versionAtStart = filterVersionRef.current;
 
-    if (!response.ok) {
-      throw new Error(`Failed to fetch runs: ${response.status}`);
-    }
-    const fetchedRuns: unknown = await response.json();
+    try {
+      setIsLoadingRuns(true);
 
-    if (!Array.isArray(fetchedRuns)) {
-      throw new Error("Expected an array of running events");
+      const query =
+        difficultyFilter === "all" ? "" : `?difficulty=${difficultyFilter}`;
+      const response = await fetch(`${BASE_URL}/runs${query}`);
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch runs: ${response.status}`);
+      }
+
+      const fetchedRuns: unknown = await response.json();
+
+      if (!Array.isArray(fetchedRuns)) {
+        throw new Error("Expected an array of running events");
+      }
+      if (versionAtStart !== filterVersionRef.current) {
+        return;
+      }
+
+      setRunEvents(fetchedRuns);
+      setHasMoreRuns(fetchedRuns.length === 10);
+      setRunsNeedRefresh(false);
+    } catch (error) {
+      console.error("Error fetching runs");
+      throw error;
+    } finally {
+      if (versionAtStart === filterVersionRef.current) {
+        setIsLoadingRuns(false);
+      }
     }
-    setRunEvents(fetchedRuns);
-    setHasMoreRuns(fetchedRuns.length === 10);
-    setRunsNeedRefresh(false);
-  }, []);
+  }, [difficultyFilter]);
 
   const handleLoadMore = async () => {
     if (isLoadingMoreRef.current || runsNeedRefresh || !hasMoreRuns) {
       return;
     }
     try {
+      const versionAtStart = filterVersionRef.current;
+
       isLoadingMoreRef.current = true;
       setIsLoadingMore(true);
       const offset = runevents.length;
-      const response = await fetch(`${BASE_URL}/runs?offset=${offset}`);
+      const query =
+        difficultyFilter === "all"
+          ? `?offset=${offset}`
+          : `?difficulty=${difficultyFilter}&offset=${offset}`;
+
+      const response = await fetch(`${BASE_URL}/runs${query}`);
       if (!response.ok) {
         throw new Error("Error Loading more Run Events");
       }
-      const fetchedMoreRuns: unknown = await response.json();
 
+      const fetchedMoreRuns: unknown = await response.json();
       if (!Array.isArray(fetchedMoreRuns)) {
         throw new Error("Expected an array of running events");
       }
 
+      if (versionAtStart !== filterVersionRef.current) {
+        return;
+      }
       setRunEvents((previous) => [...previous, ...fetchedMoreRuns]);
       setHasMoreRuns(fetchedMoreRuns.length === 10);
     } catch (error) {
@@ -210,6 +248,16 @@ export default function Index() {
       setIsLoadingMore(false);
       isLoadingMoreRef.current = false;
     }
+  };
+
+  const handleDifficultyChange = (difficulty: DifficultyFilter) => {
+    if (difficulty === difficultyFilter) {
+      return;
+    }
+    filterVersionRef.current += 1;
+    setDifficultyFilter(difficulty);
+    setRunEvents([]);
+    setHasMoreRuns(false);
   };
 
   useFocusEffect(
@@ -302,7 +350,64 @@ export default function Index() {
       >
         <Header onSettingsPress={handleSettingsPress} />
         <SearchBar searchQuery={searchQuery} setSearchQuery={setSearchQuery} />
-
+        <View style={styles.difficultySelectorContainer}>
+          <Text style={styles.difficultySelectorTitle}>Filter Options:</Text>
+          <View style={styles.difficultySelector}>
+            <Pressable
+              style={[
+                styles.difficultyButton,
+                {
+                  borderColor:
+                    difficultyFilter === "all" ? "#000" : "transparent",
+                },
+              ]}
+              onPress={() => handleDifficultyChange("all")}
+            >
+              <Text>All</Text>
+            </Pressable>
+            <Pressable
+              style={[
+                styles.difficultyButton,
+                {
+                  backgroundColor: "#DCFCE7",
+                  borderColor:
+                    difficultyFilter === "beginner" ? "#166534" : "transparent",
+                },
+              ]}
+              onPress={() => handleDifficultyChange("beginner")}
+            >
+              <Text style={{ color: "#166534" }}>Beginner</Text>
+            </Pressable>
+            <Pressable
+              style={[
+                styles.difficultyButton,
+                {
+                  backgroundColor: "#FEF3C7",
+                  borderColor:
+                    difficultyFilter === "intermediate"
+                      ? "#92400E"
+                      : "transparent",
+                },
+              ]}
+              onPress={() => handleDifficultyChange("intermediate")}
+            >
+              <Text style={{ color: "#92400E" }}>Intermediate</Text>
+            </Pressable>
+            <Pressable
+              style={[
+                styles.difficultyButton,
+                {
+                  backgroundColor: "#FEE2E2",
+                  borderColor:
+                    difficultyFilter === "advanced" ? "#991B1B" : "transparent",
+                },
+              ]}
+              onPress={() => handleDifficultyChange("advanced")}
+            >
+              <Text style={{ color: "#991B1B" }}>Advanced</Text>
+            </Pressable>
+          </View>
+        </View>
         {runsNeedRefresh && (
           <View style={styles.refreshButtonContainer}>
             <Text style={styles.refreshButtonWarningTitle}>
@@ -379,19 +484,31 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "flex-start",
     paddingTop: 12,
-    gap: 24,
+    gap: 20,
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
-    gap: 24,
+    gap: 16,
     paddingBottom: 20,
     alignItems: "center",
   },
   noActivities: {
     paddingHorizontal: 20,
     textAlign: "center",
+  },
+  difficultySelectorContainer: { width: "90%", alignItems: "center", gap: 10 },
+  difficultySelectorTitle: { fontWeight: "bold", alignSelf: "flex-start" },
+  difficultySelector: { flexDirection: "row", gap: 10 },
+  difficultyButton: {
+    backgroundColor: "#FFF",
+    padding: 8,
+    borderRadius: 25,
+    minWidth: 50,
+    alignItems: "center",
+    borderWidth: 2,
+    borderColor: "transparent",
   },
   loadMoreButton: { backgroundColor: "#FFF", borderRadius: 25, padding: 20 },
   buttonContainer: {

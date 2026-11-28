@@ -32,6 +32,17 @@ app.get("/runs", async (req, res) => {
   try {
     const userId = "user-1"; //Temporary for Development
     const offset = Number(req.query.offset ?? 0);
+    const difficulty = req.query.difficulty ?? null;
+
+    const validDifficulties = ["beginner", "intermediate", "advanced"];
+
+    if (
+      difficulty !== null &&
+      (typeof difficulty !== "string" ||
+        !validDifficulties.includes(difficulty))
+    ) {
+      return res.status(400).json({ error: "Difficulty not recognized" });
+    }
 
     if (!Number.isSafeInteger(offset) || offset < 0) {
       return res.status(400).json({
@@ -53,12 +64,13 @@ app.get("/runs", async (req, res) => {
         LEFT JOIN run_attendees
             ON run_events.id = run_attendees.run_event_id
         WHERE starts_at > NOW()
+        AND ($2::text IS NULL OR run_events.difficulty = $2)
         GROUP BY
             run_events.id
         ORDER BY run_events.starts_at ASC, run_events.id ASC
-        LIMIT 10 OFFSET $2;
+        LIMIT 10 OFFSET $3;
     `,
-      [userId, offset],
+      [userId, difficulty, offset],
     );
     const formattedRuns = result.rows.map(formatRun);
     res.json(formattedRuns);
