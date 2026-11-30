@@ -11,6 +11,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Pressable,
   ScrollView,
@@ -23,6 +24,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 type DifficultyFilter = RunEvent["difficulty"] | "all";
 
 export default function Index() {
+  // const PREVIEW_LOADING = __DEV__ && true;
   const router = useRouter();
 
   const [runsNeedRefresh, setRunsNeedRefresh] = useState(false);
@@ -186,6 +188,10 @@ export default function Index() {
         difficultyFilter === "all" ? "" : `?difficulty=${difficultyFilter}`;
       const response = await fetch(`${BASE_URL}/runs${query}`);
 
+      const url = `${BASE_URL}/runs${query}`;
+
+      console.log("Fyre API URL:", url);
+
       if (!response.ok) {
         throw new Error(`Failed to fetch runs: ${response.status}`);
       }
@@ -203,7 +209,7 @@ export default function Index() {
       setHasMoreRuns(fetchedRuns.length === 10);
       setRunsNeedRefresh(false);
     } catch (error) {
-      console.error("Error fetching runs");
+      console.error("Error fetching runs", error);
       throw error;
     } finally {
       if (versionAtStart === filterVersionRef.current) {
@@ -423,6 +429,15 @@ export default function Index() {
             </Pressable>
           </View>
         )}
+        {isLoadingRuns && (
+          <View style={styles.runsLoadingContainer}>
+            <ActivityIndicator size="large" color="#FFFFFF" />
+            <Text style={styles.runsLoadingText}>
+              Loading running events...
+            </Text>
+          </View>
+        )}
+
         {!isLoading &&
           runevents.length > 0 &&
           runevents.map((event) => (
@@ -509,6 +524,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderWidth: 2,
     borderColor: "transparent",
+  },
+  runsLoadingContainer: {
+    width: "90%",
+    minHeight: 180,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+    paddingVertical: 24,
+  },
+  runsLoadingText: {
+    fontSize: 18,
+    color: "#FFFFFF",
+    textAlign: "center",
   },
   loadMoreButton: { backgroundColor: "#FFF", borderRadius: 25, padding: 20 },
   buttonContainer: {
