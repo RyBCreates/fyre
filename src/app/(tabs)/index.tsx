@@ -134,6 +134,10 @@ export default function Index() {
     router.push("/host-run");
   };
 
+  const handleProfilePress = () => {
+    router.push("/profile");
+  };
+
   const handleCompleteRun = async () => {
     if (isSavingRef.current) {
       return;
@@ -345,7 +349,7 @@ export default function Index() {
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
       >
-        <Header onSettingsPress={handleSettingsPress} />
+        <Header onProfilePress={handleProfilePress} />
         <SearchBar searchQuery={searchQuery} setSearchQuery={setSearchQuery} />
         <View style={styles.difficultySelectorContainer}>
           <Text style={styles.difficultySelectorTitle}>Filter Options:</Text>

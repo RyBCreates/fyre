@@ -2,22 +2,22 @@ import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 
 type HeaderProps = {
-  onSettingsPress: () => void;
+  onProfilePress: () => void;
 };
 
-export default function Header({ onSettingsPress }: HeaderProps) {
+export default function Header({ onProfilePress }: HeaderProps) {
   return (
     <View style={styles.container}>
       <View style={styles.menu}>
         <View style={styles.logo}>
           <Image
-            source={require("../../assets/images/flame-logo.png")}
+            source={require("../../assets/images/fyre-logo/black-fyre-logo.png")}
             style={styles.icon}
             resizeMode="contain"
           />
           <Text style={styles.title}>Fyre</Text>
         </View>
-        <Pressable onPress={onSettingsPress} style={styles.profileButton}>
+        <Pressable onPress={onProfilePress} style={styles.profileButton}>
           <Text style={styles.settingsText}>Profile</Text>
           <Ionicons
             name="person-outline"
@@ -44,11 +44,10 @@ const styles = StyleSheet.create({
   logo: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
   },
   icon: {
-    width: 32,
-    height: 32,
+    width: 40,
+    height: 40,
   },
   title: {
     color: "#FFFFFF",
