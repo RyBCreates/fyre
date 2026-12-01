@@ -2,7 +2,6 @@ import ActivityCard from "@/components/ActivityCard";
 import Header from "@/components/Header";
 import RunEventCard from "@/components/RunEventCard";
 import SearchBar from "@/components/SearchBar";
-import StartRunButton from "@/components/StartRunButton";
 import StatsCard from "@/components/StatsCard";
 import { BASE_URL } from "@/config/api";
 import type { Activity } from "@/types/Activity";
@@ -127,10 +126,6 @@ export default function Index() {
     }
   };
 
-  const handleStartRun = () => {
-    router.push("/stopwatch");
-  };
-
   const handleSettingsPress = () => {
     router.push("/settings");
   };
@@ -187,10 +182,6 @@ export default function Index() {
       const query =
         difficultyFilter === "all" ? "" : `?difficulty=${difficultyFilter}`;
       const response = await fetch(`${BASE_URL}/runs${query}`);
-
-      const url = `${BASE_URL}/runs${query}`;
-
-      console.log("Fyre API URL:", url);
 
       if (!response.ok) {
         throw new Error(`Failed to fetch runs: ${response.status}`);
@@ -482,7 +473,6 @@ export default function Index() {
 
       {!isLoading && !loadError && (
         <View style={styles.buttonContainer}>
-          <StartRunButton onPress={handleStartRun} />
           <Pressable style={styles.hostButton} onPress={handleHostRunPress}>
             <Text style={styles.hostButtonText}>Host a Run</Text>
           </Pressable>

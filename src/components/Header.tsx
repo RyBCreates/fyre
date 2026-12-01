@@ -1,3 +1,4 @@
+import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 
 type HeaderProps = {
@@ -18,6 +19,11 @@ export default function Header({ onSettingsPress }: HeaderProps) {
         </View>
         <Pressable onPress={onSettingsPress} style={styles.profileButton}>
           <Text style={styles.settingsText}>Profile</Text>
+          <Ionicons
+            name="person-outline"
+            size={24}
+            style={{ backgroundColor: "#FFF", borderRadius: 20, padding: 2 }}
+          />
         </Pressable>
       </View>
       <Text style={styles.subtitle}>Find Your Next Run</Text>
@@ -55,7 +61,10 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   profileButton: {
+    flexDirection: "row",
+    gap: 10,
+    alignItems: "center",
     justifyContent: "center",
   },
-  settingsText: { fontSize: 16 },
+  settingsText: { fontSize: 24 },
 });
