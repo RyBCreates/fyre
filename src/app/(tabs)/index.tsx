@@ -1,12 +1,10 @@
-import ActivityCard from "@/components/ActivityCard";
+import FilterMenu from "@/components/FilterMenu";
 import Header from "@/components/Header";
 import RunEventCard from "@/components/RunEventCard";
-import SearchBar from "@/components/SearchBar";
-import StatsCard from "@/components/StatsCard";
 import { BASE_URL } from "@/config/api";
-import type { Activity } from "@/types/Activity";
+import { testRuns } from "@/data/mockRunEvents";
+import type { DifficultyFilter } from "@/types/DifficultyFilter";
 import type { RunEvent } from "@/types/RunEvent";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import {
@@ -20,11 +18,11 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-type DifficultyFilter = RunEvent["difficulty"] | "all";
-
 export default function Index() {
-  // const PREVIEW_LOADING = __DEV__ && true;
   const router = useRouter();
+
+  const [difficultyFilter, setDifficultyFilter] =
+    useState<DifficultyFilter>("all");
 
   const [runsNeedRefresh, setRunsNeedRefresh] = useState(false);
 
@@ -33,29 +31,17 @@ export default function Index() {
   const [hasMoreRuns, setHasMoreRuns] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
-  const [miles, setMiles] = useState(0);
-  const [totalRuns, setTotalRuns] = useState(0);
-
-  const [activities, setActivities] = useState<Activity[]>([]);
-  const [runevents, setRunEvents] = useState<RunEvent[]>([]);
-
-  const [difficultyFilter, setDifficultyFilter] =
-    useState<DifficultyFilter>("all");
+  const [runevents, setRunEvents] = useState<RunEvent[]>([testRuns]);
 
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
 
   const [isLoadingRuns, setIsLoadingRuns] = useState(false);
 
   const [pendingRunIds, setPendingRunIds] = useState<Set<string>>(new Set());
 
-  const isSavingRef = useRef(false);
   const pendingJoinRequestsRef = useRef<Set<string>>(new Set());
   const isLoadingMoreRef = useRef(false);
   const filterVersionRef = useRef(0);
-
-  const value = `${miles} miles`;
-  const detailValue = String(totalRuns);
 
   const handleToggleJoin = async (event: RunEvent) => {
     if (pendingJoinRequestsRef.current.has(event.id) || runsNeedRefresh) {
@@ -126,55 +112,12 @@ export default function Index() {
     }
   };
 
-  const handleSettingsPress = () => {
-    router.push("/settings");
-  };
-
   const handleHostRunPress = () => {
     router.push("/host-run");
   };
 
   const handleProfilePress = () => {
     router.push("/profile");
-  };
-
-  const handleCompleteRun = async () => {
-    if (isSavingRef.current) {
-      return;
-    }
-    try {
-      isSavingRef.current = true;
-
-      const newMiles = miles + 1;
-      const newTotalRuns = totalRuns + 1;
-
-      const newActivity: Activity = {
-        id: String(Date.now()),
-        type: "run",
-        distanceMiles: 1,
-        completedAt: new Date().toISOString(),
-      };
-      const newActivities = [...activities, newActivity];
-
-      const updatedData = {
-        miles: newMiles,
-        totalRuns: newTotalRuns,
-        activities: newActivities,
-      };
-
-      console.log("Updated User Data:", JSON.stringify(updatedData));
-
-      await AsyncStorage.setItem("fyreUserData", JSON.stringify(updatedData));
-
-      setMiles(newMiles);
-      setTotalRuns(newTotalRuns);
-      setActivities(newActivities);
-      console.log("New Activity:", newActivity);
-    } catch (error) {
-      console.error("There was an error", error);
-    } finally {
-      isSavingRef.current = false;
-    }
   };
 
   const fetchRuns = useCallback(async () => {
@@ -263,83 +206,17 @@ export default function Index() {
 
   useFocusEffect(
     useCallback(() => {
-      const loadUserInfo = async () => {
+      const loadRuns = async () => {
         try {
-          let loadedNewData = false;
-          const savedUserData = await AsyncStorage.getItem("fyreUserData");
-          const savedMiles = await AsyncStorage.getItem("fyreMiles");
-          const savedTotalRuns = await AsyncStorage.getItem("fyreTotalRuns");
-          const savedActivities = await AsyncStorage.getItem("fyreActivities");
-
-          try {
-            await fetchRuns();
-          } catch (error) {
-            console.error("Failed to load run events", error);
-            setRunsNeedRefresh(true);
-          }
-
-          if (savedUserData !== null) {
-            try {
-              const parsedUserData = JSON.parse(savedUserData);
-              if (
-                parsedUserData !== null &&
-                typeof parsedUserData === "object" &&
-                !Array.isArray(parsedUserData)
-              ) {
-                const validMiles =
-                  Number.isFinite(parsedUserData.miles) &&
-                  parsedUserData.miles >= 0;
-                const validTotalRuns =
-                  Number.isFinite(parsedUserData.totalRuns) &&
-                  Number.isInteger(parsedUserData.totalRuns) &&
-                  parsedUserData.totalRuns >= 0;
-                const validActivities = Array.isArray(
-                  parsedUserData.activities,
-                );
-
-                if (validMiles && validTotalRuns && validActivities) {
-                  setMiles(parsedUserData.miles);
-                  setTotalRuns(parsedUserData.totalRuns);
-                  setActivities(parsedUserData.activities);
-                  loadedNewData = true;
-                } else {
-                  setLoadError(true);
-                }
-              } else {
-                setLoadError(true);
-              }
-            } catch (error) {
-              console.error("Invalid Saved User Data", error);
-              setLoadError(true);
-            }
-          }
-          if (!loadedNewData) {
-            if (savedMiles !== null) {
-              setMiles(Number(savedMiles));
-            }
-            if (savedTotalRuns !== null) {
-              setTotalRuns(Number(savedTotalRuns));
-            }
-            if (savedActivities !== null) {
-              try {
-                const parsedActivities = JSON.parse(savedActivities);
-                if (Array.isArray(parsedActivities)) {
-                  setActivities(parsedActivities);
-                }
-              } catch (error) {
-                console.error("Invalid legacy activity data:", error);
-                setLoadError(true);
-              }
-            }
-          }
-        } catch (err) {
-          console.error("An error has occured", err);
-          setLoadError(true);
+          await fetchRuns();
+        } catch (error) {
+          console.error("Failed to load run events", error);
+          setRunsNeedRefresh(true);
         } finally {
           setIsLoading(false);
         }
       };
-      loadUserInfo();
+      loadRuns();
     }, [fetchRuns]),
   );
 
@@ -350,65 +227,13 @@ export default function Index() {
         contentContainerStyle={styles.scrollContent}
       >
         <Header onProfilePress={handleProfilePress} />
-        <SearchBar searchQuery={searchQuery} setSearchQuery={setSearchQuery} />
-        <View style={styles.difficultySelectorContainer}>
-          <Text style={styles.difficultySelectorTitle}>Filter Options:</Text>
-          <View style={styles.difficultySelector}>
-            <Pressable
-              style={[
-                styles.difficultyButton,
-                {
-                  borderColor:
-                    difficultyFilter === "all" ? "#000" : "transparent",
-                },
-              ]}
-              onPress={() => handleDifficultyChange("all")}
-            >
-              <Text>All</Text>
-            </Pressable>
-            <Pressable
-              style={[
-                styles.difficultyButton,
-                {
-                  backgroundColor: "#DCFCE7",
-                  borderColor:
-                    difficultyFilter === "beginner" ? "#166534" : "transparent",
-                },
-              ]}
-              onPress={() => handleDifficultyChange("beginner")}
-            >
-              <Text style={{ color: "#166534" }}>Beginner</Text>
-            </Pressable>
-            <Pressable
-              style={[
-                styles.difficultyButton,
-                {
-                  backgroundColor: "#FEF3C7",
-                  borderColor:
-                    difficultyFilter === "intermediate"
-                      ? "#92400E"
-                      : "transparent",
-                },
-              ]}
-              onPress={() => handleDifficultyChange("intermediate")}
-            >
-              <Text style={{ color: "#92400E" }}>Intermediate</Text>
-            </Pressable>
-            <Pressable
-              style={[
-                styles.difficultyButton,
-                {
-                  backgroundColor: "#FEE2E2",
-                  borderColor:
-                    difficultyFilter === "advanced" ? "#991B1B" : "transparent",
-                },
-              ]}
-              onPress={() => handleDifficultyChange("advanced")}
-            >
-              <Text style={{ color: "#991B1B" }}>Advanced</Text>
-            </Pressable>
-          </View>
-        </View>
+        <FilterMenu
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          handleDifficultyChange={handleDifficultyChange}
+          difficultyFilter={difficultyFilter}
+        />
+
         {runsNeedRefresh && (
           <View style={styles.refreshButtonContainer}>
             <Text style={styles.refreshButtonWarningTitle}>
@@ -454,28 +279,9 @@ export default function Index() {
             <Text>{isLoadingMore ? "Loading" : "Load More Runs"}</Text>
           </Pressable>
         )}
-        <StatsCard
-          title="All Time Distance"
-          value={value}
-          detailLabel="Completed Runs"
-          detailValue={detailValue}
-        />
-        {!isLoading &&
-          activities.length > 0 &&
-          activities
-            .slice(-3)
-            .toReversed()
-            .map((activity) => (
-              <ActivityCard key={activity.id} activity={activity} />
-            ))}
-        {!isLoading && !loadError && activities.length === 0 && (
-          <Text style={styles.noActivities}>
-            No Activities Yet, Your first run will show up here!
-          </Text>
-        )}
       </ScrollView>
 
-      {!isLoading && !loadError && (
+      {!isLoading && (
         <View style={styles.buttonContainer}>
           <Pressable style={styles.hostButton} onPress={handleHostRunPress}>
             <Text style={styles.hostButtonText}>Host a Run</Text>
@@ -497,27 +303,12 @@ const styles = StyleSheet.create({
   },
   scrollView: {
     flex: 1,
+    width: "100%",
   },
   scrollContent: {
     gap: 16,
     paddingBottom: 20,
     alignItems: "center",
-  },
-  noActivities: {
-    paddingHorizontal: 20,
-    textAlign: "center",
-  },
-  difficultySelectorContainer: { width: "90%", alignItems: "center", gap: 10 },
-  difficultySelectorTitle: { fontWeight: "bold", alignSelf: "flex-start" },
-  difficultySelector: { flexDirection: "row", gap: 10 },
-  difficultyButton: {
-    backgroundColor: "#FFF",
-    padding: 8,
-    borderRadius: 25,
-    minWidth: 50,
-    alignItems: "center",
-    borderWidth: 2,
-    borderColor: "transparent",
   },
   runsLoadingContainer: {
     width: "90%",
@@ -544,17 +335,26 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: "bold",
   },
-  refreshButtonContainer: { alignItems: "center", gap: 10 },
-  refreshButtonWarningTitle: { fontSize: 24, fontWeight: "bold" },
+  refreshButtonContainer: {
+    alignItems: "center",
+    gap: 10,
+    width: "80%",
+  },
+  refreshButtonWarningTitle: {
+    fontSize: 24,
+    fontWeight: "bold",
+  },
   refreshButtonWarningSubtitle: { fontSize: 18 },
   refreshButton: {
     backgroundColor: "#ffffff",
     borderRadius: 25,
     padding: 20,
     width: "90%",
+    marginTop: 20,
   },
   refreshButtonText: {
     color: "#000000",
     fontSize: 28,
+    textAlign: "center",
   },
 });

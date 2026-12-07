@@ -1,6 +1,5 @@
-import StartRunButton from "@/components/StartRunButton";
 import { useRouter } from "expo-router";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function Track() {
@@ -9,18 +8,15 @@ export default function Track() {
   const handleStartRun = () => {
     router.push("/stopwatch");
   };
-
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
-      >
-        <View>
-          <Text>Track</Text>
-        </View>
-      </ScrollView>
-      <StartRunButton onPress={handleStartRun} />
+      ></ScrollView>
+      <Pressable style={styles.button} onPress={handleStartRun}>
+        <Text>Start Workout</Text>
+      </Pressable>
     </SafeAreaView>
   );
 }
@@ -41,5 +37,10 @@ const styles = StyleSheet.create({
     gap: 16,
     paddingBottom: 20,
     alignItems: "center",
+  },
+  button: {
+    backgroundColor: "#fff",
+    borderRadius: 25,
+    padding: 20,
   },
 });

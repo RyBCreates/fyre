@@ -26,7 +26,7 @@ export default function SearchBar({
 const styles = StyleSheet.create({
   container: {
     height: 48,
-    width: "90%",
+    width: "100%",
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#fff",

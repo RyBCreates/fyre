@@ -34,6 +34,7 @@ export default function Header({ onProfilePress }: HeaderProps) {
 const styles = StyleSheet.create({
   container: {
     alignItems: "center",
+    width: "100%",
   },
   menu: {
     flexDirection: "row",

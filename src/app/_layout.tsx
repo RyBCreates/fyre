@@ -20,6 +20,10 @@ export default function RootLayout() {
         name="settings"
         options={{ headerShown: true, title: "Settings" }}
       />
+      <Stack.Screen
+        name="conversation/[id]"
+        options={{ headerShown: true, title: "Conversation" }}
+      />
     </Stack>
   );
 }
