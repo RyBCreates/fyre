@@ -358,3 +358,9 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
 });
+
+// Color Pallette
+// Charcoal: #17191D
+// Background: #F7F7F5
+// Fyre Orange: #FF6B35
+// Cards: #FFFFFF
