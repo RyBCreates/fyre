@@ -1,5 +1,13 @@
 import { BASE_URL } from "@/config/api";
-import type { LoginResponse } from "@/types/Auth";
+import type { CurrentUserResponse, LoginResponse } from "@/types/Auth";
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
 
 export async function loginUser(
   email: string,
@@ -29,7 +37,27 @@ export async function logoutUser(token: string): Promise<void> {
       Authorization: `Bearer ${token}`,
     },
   });
+
   if (!response.ok) {
     throw new Error("Unable to log out");
   }
+}
+
+export async function getCurrentUser(
+  token: string,
+): Promise<CurrentUserResponse> {
+  const response = await fetch(`${BASE_URL}/auth/me`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new ApiError(data.error || "Unable to verify session", response.status);
+  }
+
+  return data;
 }
