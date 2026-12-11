@@ -1,13 +1,13 @@
 import { AuthContext } from "@/context/AuthContext";
-import { useContext, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import {
-    Alert,
-    Image,
-    Pressable,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  Alert,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -20,12 +20,32 @@ export default function SignIn() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  const handleLogIn = () => {
-    if (email.trim() === "" || password.trim() === "") {
-      Alert.alert("Password or Email must not be blank");
-      return;
+  const [isLoading, setIsLoading] = useState(false);
+  const isLoggingInRef = useRef(false);
+
+  const handleLogIn = async () => {
+    try {
+      if (isLoggingInRef.current) {
+        return;
+      }
+
+      if (email.trim() === "" || password.trim() === "") {
+        Alert.alert("Password or Email must not be blank");
+        return;
+      }
+
+      isLoggingInRef.current = true;
+      setIsLoading(true);
+      await auth.signIn(email, password);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Something went wrong";
+
+      Alert.alert("Login Failed", message);
+    } finally {
+      isLoggingInRef.current = false;
+      setIsLoading(false);
     }
-    auth.signIn();
   };
 
   return (
@@ -57,11 +77,19 @@ export default function SignIn() {
           onChangeText={setPassword}
         ></TextInput>
         <View style={styles.buttonContainer}>
-          <Pressable style={styles.button} onPress={handleLogIn}>
-            <Text style={styles.buttonText}>Log In</Text>
+          <Pressable style={[styles.button, styles.signUpButton]}>
+            <Text style={[styles.buttonText, styles.signUpButtonText]}>
+              Sign Up
+            </Text>
           </Pressable>
-          <Pressable style={styles.button}>
-            <Text style={styles.buttonText}>Sign Up</Text>
+          <Pressable
+            style={styles.button}
+            onPress={handleLogIn}
+            disabled={isLoading}
+          >
+            <Text style={styles.buttonText}>
+              {isLoading ? "Logging In" : "Log In"}
+            </Text>
           </Pressable>
         </View>
       </View>
@@ -71,7 +99,7 @@ export default function SignIn() {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: "#F7F7F5",
+    backgroundColor: "#f7f7f5",
     flex: 1,
     alignItems: "center",
     justifyContent: "flex-start",
@@ -85,7 +113,7 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 32 },
   loginForm: {
-    backgroundColor: "#17191D50",
+    backgroundColor: "#17191d2e",
     width: "80%",
     padding: 20,
     borderRadius: 20,
@@ -109,5 +137,13 @@ const styles = StyleSheet.create({
   button: { backgroundColor: "#FF6B35", padding: 20, borderRadius: 14 },
   buttonText: {
     fontSize: 22,
+  },
+  signUpButton: {
+    backgroundColor: "transparent",
+  },
+  signUpButtonText: {
+    color: "#FF6B35",
+    fontSize: 18,
+    padding: 0,
   },
 });

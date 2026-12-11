@@ -21,3 +21,15 @@ export async function loginUser(
 
   return data;
 }
+
+export async function logoutUser(token: string): Promise<void> {
+  const response = await fetch(`${BASE_URL}/auth/logout`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!response.ok) {
+    throw new Error("Unable to log out");
+  }
+}

@@ -26,7 +26,6 @@ export default function Header({ onProfilePress }: HeaderProps) {
           />
         </Pressable>
       </View>
-      <Text style={styles.subtitle}>Find Your Next Run</Text>
     </View>
   );
 }
@@ -54,11 +53,6 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 28,
     fontWeight: "bold",
-  },
-  subtitle: {
-    color: "#FFFFFF",
-    fontSize: 16,
-    marginTop: 12,
   },
   profileButton: {
     flexDirection: "row",

@@ -222,11 +222,13 @@ export default function Index() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <Header onProfilePress={handleProfilePress} />
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
       >
-        <Header onProfilePress={handleProfilePress} />
+        <Text style={styles.secondaryTitle}>Find Your Next Run</Text>
+
         <FilterMenu
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
@@ -310,6 +312,12 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
     alignItems: "center",
   },
+  secondaryTitle: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    marginTop: 12,
+  },
+
   runsLoadingContainer: {
     width: "90%",
     minHeight: 180,
