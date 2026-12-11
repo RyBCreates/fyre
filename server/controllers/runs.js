@@ -4,7 +4,7 @@ const formatRun = require("../utils/formatRun");
 
 const getRuns = async (req, res) => {
   try {
-    const userId = "user-1"; //Temporary for Development
+    const userId = req.userId;
     const offset = Number(req.query.offset ?? 0);
     const difficulty = req.query.difficulty ?? null;
 
@@ -68,6 +68,8 @@ const createRunEvent = async (req, res) => {
     const { title, startLocation, distanceMiles, difficulty, startsAt } =
       req.body;
 
+    const userId = req.userId;
+
     if (typeof title !== "string") {
       return res.status(400).json({
         error: "Title must be a string",
@@ -123,7 +125,7 @@ const createRunEvent = async (req, res) => {
     }
 
     const result = await pool.query(
-      "INSERT INTO run_events (id, title, start_location, distance_miles, difficulty, starts_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *",
+      "INSERT INTO run_events (id, title, start_location, distance_miles, difficulty, starts_at, host_user_id) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *",
       [
         newId,
         title.trim(),
@@ -131,6 +133,7 @@ const createRunEvent = async (req, res) => {
         distanceMiles,
         difficulty,
         startDate.toISOString(),
+        userId,
       ],
     );
     const savedRow = result.rows[0];
@@ -144,7 +147,7 @@ const createRunEvent = async (req, res) => {
 
 const joinRunEvent = async (req, res) => {
   try {
-    const userId = "user-1"; //Temporary for development
+    const userId = req.userId;
     const runId = req.params.runId;
     await pool.query(
       "INSERT INTO run_attendees (user_id, run_event_id) VALUES ($1, $2);",
@@ -172,7 +175,7 @@ const joinRunEvent = async (req, res) => {
 
 const leaveRunEvent = async (req, res) => {
   try {
-    const userId = "user-1"; //Temporary for development
+    const userId = req.userId;
     const runId = req.params.runId;
     const result = await pool.query(
       "DELETE FROM run_attendees WHERE user_id = $1 AND run_event_id = $2;",

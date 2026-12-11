@@ -6,7 +6,9 @@ import { testRuns } from "@/data/mockRunEvents";
 import type { DifficultyFilter } from "@/types/DifficultyFilter";
 import type { RunEvent } from "@/types/RunEvent";
 import { useFocusEffect, useRouter } from "expo-router";
+import * as SecureStore from "expo-secure-store";
 import { useCallback, useRef, useState } from "react";
+
 import {
   ActivityIndicator,
   Alert,
@@ -55,13 +57,24 @@ export default function Index() {
         return updated;
       });
       const method = event.isJoined ? "DELETE" : "POST";
+      const token = await SecureStore.getItemAsync("fyre_session_token");
+
+      if (!token) {
+        throw new Error("No authentication token found");
+      }
+
       const response = await fetch(`${BASE_URL}/runs/${event.id}/join`, {
         method: method,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
       });
 
       if (!response.ok) {
         throw new Error(`Failed to update attendance: ${response.status}`);
       }
+
       try {
         await fetchRuns();
       } catch (error) {
@@ -128,7 +141,19 @@ export default function Index() {
 
       const query =
         difficultyFilter === "all" ? "" : `?difficulty=${difficultyFilter}`;
-      const response = await fetch(`${BASE_URL}/runs${query}`);
+
+      const token = await SecureStore.getItemAsync("fyre_session_token");
+
+      if (!token) {
+        throw new Error("No authentication token found");
+      }
+
+      const response = await fetch(`${BASE_URL}/runs${query}`, {
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
       if (!response.ok) {
         throw new Error(`Failed to fetch runs: ${response.status}`);
@@ -171,7 +196,18 @@ export default function Index() {
           ? `?offset=${offset}`
           : `?difficulty=${difficultyFilter}&offset=${offset}`;
 
-      const response = await fetch(`${BASE_URL}/runs${query}`);
+      const token = await SecureStore.getItemAsync("fyre_session_token");
+
+      if (!token) {
+        throw new Error("No authentication token found");
+      }
+
+      const response = await fetch(`${BASE_URL}/runs${query}`, {
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      });
       if (!response.ok) {
         throw new Error("Error Loading more Run Events");
       }
