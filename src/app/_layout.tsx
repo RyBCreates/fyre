@@ -35,6 +35,7 @@ export function RootNavigator() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={!auth.isLoggedIn}>
         <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+        <Stack.Screen name="sign-up" options={{ headerShown: false }} />
       </Stack.Protected>
       <Stack.Protected guard={auth.isLoggedIn}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

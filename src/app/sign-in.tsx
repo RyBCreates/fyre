@@ -1,4 +1,5 @@
 import { AuthContext } from "@/context/AuthContext";
+import { useRouter } from "expo-router";
 import { useContext, useRef, useState } from "react";
 import {
   Alert,
@@ -12,6 +13,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function SignIn() {
+  const router = useRouter();
+
   const auth = useContext(AuthContext);
   if (auth === null) {
     throw new Error("Auth Provider is missing");
@@ -77,7 +80,10 @@ export default function SignIn() {
           onChangeText={setPassword}
         ></TextInput>
         <View style={styles.buttonContainer}>
-          <Pressable style={[styles.button, styles.signUpButton]}>
+          <Pressable
+            style={[styles.button, styles.signUpButton]}
+            onPress={() => router.push("/sign-up")}
+          >
             <Text style={[styles.buttonText, styles.signUpButtonText]}>
               Sign Up
             </Text>

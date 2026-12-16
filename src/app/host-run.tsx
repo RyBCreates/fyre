@@ -71,21 +71,23 @@ export default function HostRun() {
 
       const token = await SecureStore.getItemAsync("fyre_session_token");
 
-      if (token) {
-        const response = await fetch(`${BASE_URL}/runs`, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(newRunEvent),
-        });
-
-        if (!response.ok) {
-          throw new Error(`Failed to save event: ${response.status}`);
-        }
-        router.back();
+      if (!token) {
+        throw new Error("No authentication token found");
       }
+      
+      const response = await fetch(`${BASE_URL}/runs`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(newRunEvent),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to save event: ${response.status}`);
+      }
+      router.back();
     } catch (error) {
       Alert.alert("Request Failed", "Something went wrong");
       console.error("There was an issue saving the event", error);

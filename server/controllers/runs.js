@@ -123,22 +123,44 @@ const createRunEvent = async (req, res) => {
         error: "Date must be in the future",
       });
     }
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
 
-    const result = await pool.query(
-      "INSERT INTO run_events (id, title, start_location, distance_miles, difficulty, starts_at, host_user_id) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *",
-      [
-        newId,
-        title.trim(),
-        startLocation.trim(),
-        distanceMiles,
-        difficulty,
-        startDate.toISOString(),
-        userId,
-      ],
-    );
-    const savedRow = result.rows[0];
-    const createdRun = formatRun(savedRow);
-    res.status(201).json(createdRun);
+      const result = await client.query(
+        "INSERT INTO run_events (id, title, start_location, distance_miles, difficulty, starts_at, host_user_id) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *",
+        [
+          newId,
+          title.trim(),
+          startLocation.trim(),
+          distanceMiles,
+          difficulty,
+          startDate.toISOString(),
+          userId,
+        ],
+      );
+
+      await client.query(
+        `INSERT INTO run_attendees (user_id, run_event_id)
+   VALUES ($1, $2)`,
+        [userId, newId],
+      );
+
+      await client.query("COMMIT");
+
+      const savedRow = result.rows[0];
+      const createdRun = formatRun({
+        ...savedRow,
+        attendee_count: 1,
+        is_joined: true,
+      });
+      res.status(201).json(createdRun);
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
   } catch (error) {
     console.error("Error posting run to Database", error);
     res.status(500).json({ error: "Server error" });

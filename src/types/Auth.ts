@@ -10,3 +10,9 @@ export type CurrentUserResponse = {
   displayName: string;
   email: string;
 };
+
+export type RegisterResponse = {
+  userId: string;
+  displayName: string;
+  email: string;
+};

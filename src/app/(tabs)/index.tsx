@@ -2,7 +2,6 @@ import FilterMenu from "@/components/FilterMenu";
 import Header from "@/components/Header";
 import RunEventCard from "@/components/RunEventCard";
 import { BASE_URL } from "@/config/api";
-import { testRuns } from "@/data/mockRunEvents";
 import type { DifficultyFilter } from "@/types/DifficultyFilter";
 import type { RunEvent } from "@/types/RunEvent";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -33,7 +32,7 @@ export default function Index() {
   const [hasMoreRuns, setHasMoreRuns] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
-  const [runevents, setRunEvents] = useState<RunEvent[]>([testRuns]);
+  const [runevents, setRunEvents] = useState<RunEvent[]>([]);
 
   const [isLoading, setIsLoading] = useState(true);
 
