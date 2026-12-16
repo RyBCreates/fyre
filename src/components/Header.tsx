@@ -1,4 +1,6 @@
+import { AuthContext } from "@/context/AuthContext";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
+import { useContext } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 
 type HeaderProps = {
@@ -6,6 +8,14 @@ type HeaderProps = {
 };
 
 export default function Header({ onProfilePress }: HeaderProps) {
+  const auth = useContext(AuthContext);
+
+  if (auth === null) {
+    throw new Error("Auth Provider is missing");
+  }
+
+  const currentUser = auth.currentUser;
+
   return (
     <View style={styles.container}>
       <View style={styles.menu}>
@@ -18,7 +28,9 @@ export default function Header({ onProfilePress }: HeaderProps) {
           <Text style={styles.title}>Fyre</Text>
         </View>
         <Pressable onPress={onProfilePress} style={styles.profileButton}>
-          <Text style={styles.settingsText}>Profile</Text>
+          <Text style={styles.settingsText}>
+            {currentUser ? currentUser.displayName : "Profile"}
+          </Text>
           <Ionicons
             name="person-outline"
             size={24}

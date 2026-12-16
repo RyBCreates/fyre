@@ -1,11 +1,12 @@
 import ActivityCard from "@/components/ActivityCard";
 import Avatar from "@/components/Avatar";
 import StatsCard from "@/components/StatsCard";
+import { AuthContext } from "@/context/AuthContext";
 import type { Activity } from "@/types/Activity";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useContext, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -26,6 +27,14 @@ export default function Profile() {
 
   const value = `${miles} miles`;
   const detailValue = String(totalRuns);
+
+  const auth = useContext(AuthContext);
+
+  if (auth === null) {
+    throw new Error("Auth Provider is missing");
+  }
+
+  const currentUser = auth.currentUser;
 
   useFocusEffect(
     useCallback(() => {
@@ -109,7 +118,9 @@ export default function Profile() {
         contentContainerStyle={styles.scrollContent}
       >
         <View style={styles.profileHeader}>
-          <Text style={styles.profileTitle}>Profile</Text>
+          {currentUser && (
+            <Text style={styles.profileTitle}>{currentUser.displayName}</Text>
+          )}
           <Pressable
             onPress={handleSettingsPress}
             style={styles.settingsButton}

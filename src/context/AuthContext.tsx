@@ -4,6 +4,7 @@ import {
   loginUser,
   logoutUser,
 } from "@/services/authAPI";
+import type { CurrentUserResponse } from "@/types/Auth";
 import * as SecureStore from "expo-secure-store";
 import type { ReactNode } from "react";
 import { createContext, useEffect, useState } from "react";
@@ -11,6 +12,7 @@ import { createContext, useEffect, useState } from "react";
 type AuthContextType = {
   isLoggedIn: boolean;
   isCheckingSession: boolean;
+  currentUser: CurrentUserResponse | null;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
 };
@@ -25,10 +27,15 @@ export default function AuthProvider({ children }: AuthProviderProps) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isCheckingSession, setIsCheckingSession] = useState(true);
 
+  const [currentUser, setCurrentUser] = useState<CurrentUserResponse | null>(
+    null,
+  );
+
   const handleLogInUser = async (email: string, password: string) => {
     const user = await loginUser(email, password);
     await SecureStore.setItemAsync("fyre_session_token", user.token);
     setIsLoggedIn(true);
+    setCurrentUser(user);
   };
 
   const handleLogOutUser = async () => {
@@ -39,6 +46,7 @@ export default function AuthProvider({ children }: AuthProviderProps) {
     }
     await SecureStore.deleteItemAsync("fyre_session_token");
     setIsLoggedIn(false);
+    setCurrentUser(null);
   };
 
   useEffect(() => {
@@ -49,12 +57,14 @@ export default function AuthProvider({ children }: AuthProviderProps) {
           setIsLoggedIn(false);
           return;
         }
-        await getCurrentUser(token);
+        const user = await getCurrentUser(token);
+        setCurrentUser(user);
         setIsLoggedIn(true);
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
           await SecureStore.deleteItemAsync("fyre_session_token");
           setIsLoggedIn(false);
+          setCurrentUser(null);
         } else {
           console.warn("Could not verify session. Keeping saved token.");
         }
@@ -71,6 +81,7 @@ export default function AuthProvider({ children }: AuthProviderProps) {
       value={{
         isLoggedIn,
         isCheckingSession,
+        currentUser,
         signIn: handleLogInUser,
         signOut: handleLogOutUser,
       }}
