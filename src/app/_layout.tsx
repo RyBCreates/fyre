@@ -59,6 +59,20 @@ export function RootNavigator() {
           name="conversation/[id]"
           options={{ headerShown: true, title: "Conversation" }}
         />
+        <Stack.Screen
+          name="runner/[id]"
+          options={{
+            headerShown: true,
+            title: "Runner Profile",
+          }}
+        />
+        <Stack.Screen
+          name="run/[id]"
+          options={{
+            headerShown: true,
+            title: "Run Details",
+          }}
+        />
       </Stack.Protected>
     </Stack>
   );

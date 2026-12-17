@@ -7,4 +7,6 @@ export type RunEvent = {
   distanceMiles: number;
   attendeeCount: number;
   isJoined: boolean;
+  hostUserId: string | null;
+  hostDisplayName: string | null;
 };

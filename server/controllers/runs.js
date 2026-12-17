@@ -27,6 +27,7 @@ const getRuns = async (req, res) => {
       `
       SELECT
             run_events.*,
+            host.display_name AS host_display_name,
         COUNT(run_attendees.user_id) AS attendee_count,
         EXISTS (
             SELECT 1
@@ -37,10 +38,13 @@ const getRuns = async (req, res) => {
         FROM run_events
         LEFT JOIN run_attendees
             ON run_events.id = run_attendees.run_event_id
+        LEFT JOIN users AS host
+            ON host.id = run_events.host_user_id
         WHERE starts_at > NOW()
         AND ($2::text IS NULL OR run_events.difficulty = $2)
         GROUP BY
-            run_events.id
+            run_events.id,
+            host.display_name
         ORDER BY run_events.starts_at ASC, run_events.id ASC
         LIMIT 10 OFFSET $3;
     `,

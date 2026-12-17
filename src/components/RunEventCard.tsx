@@ -1,9 +1,11 @@
 import type { RunEvent } from "@/types/RunEvent";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
+import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 type RunEventCardProps = {
   event: RunEvent;
+  onCardPress: () => void;
   isJoined: boolean;
   onJoinPress: () => void;
   isPending: boolean;
@@ -12,11 +14,14 @@ type RunEventCardProps = {
 
 export default function RunEventCard({
   event,
+  onCardPress,
   isJoined,
   onJoinPress,
   isPending,
   isRefreshRequired,
 }: RunEventCardProps) {
+  const router = useRouter();
+
   const cannotPress = isPending || isRefreshRequired;
   const startDate = new Date(event.startsAt);
   const formattedDate = startDate.toLocaleDateString();
@@ -41,9 +46,24 @@ export default function RunEventCard({
         ? "#92400E"
         : "#991B1B";
 
+  const handleHostPress = () => {
+    if (!event.hostUserId) {
+      return;
+    }
+
+    router.push({
+      pathname: "/runner/[id]",
+      params: { id: event.hostUserId },
+    });
+  };
+
   return (
     <View style={styles.card}>
-      <View style={styles.cardContent}>
+      <Pressable
+        style={styles.cardContent}
+        onPress={onCardPress}
+        accessibilityRole="button"
+      >
         <View style={styles.header}>
           <Text style={styles.title}>{event.title}</Text>
           <View
@@ -72,26 +92,49 @@ export default function RunEventCard({
             <Text>{event.distanceMiles} miles</Text>
           </View>
         </View>
+      </Pressable>
+      <View style={styles.cardFooter}>
         <View style={styles.attendeesInfo}>
+          <View style={styles.hostInfo}>
+            <Text>Host:</Text>
+            <Pressable
+              style={styles.hostLink}
+              onPress={handleHostPress}
+              disabled={!event.hostUserId}
+            >
+              <Ionicons
+                name="person-circle-outline"
+                size={20}
+                color="#777777"
+              />
+              <Text style={styles.hostName} numberOfLines={1}>
+                {event.hostDisplayName ?? "Unknown host"}
+              </Text>
+            </Pressable>
+          </View>
           <Text style={styles.attendeesJoined}>
             {event.attendeeCount} runners joined
           </Text>
-          <Pressable
-            style={[styles.joinButton, cannotPress && { opacity: 0.5 }]}
-            onPress={onJoinPress}
-            disabled={cannotPress}
-          >
-            <Text style={styles.joinButtonText}>
-              {isPending
-                ? isJoined
-                  ? "Leaving..."
-                  : "Joining..."
-                : isJoined
-                  ? "Leave Run"
-                  : "Join Run"}
-            </Text>
-          </Pressable>
         </View>
+        <Pressable
+          style={[
+            styles.joinButton,
+            isJoined && styles.leaveButton,
+            cannotPress && { opacity: 0.5 },
+          ]}
+          onPress={onJoinPress}
+          disabled={cannotPress}
+        >
+          <Text style={styles.joinButtonText}>
+            {isPending
+              ? isJoined
+                ? "Leaving..."
+                : "Joining..."
+              : isJoined
+                ? "Leave Run"
+                : "Join Run"}
+          </Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -133,17 +176,56 @@ const styles = StyleSheet.create({
     gap: 5,
   },
 
-  attendeesInfo: { flexDirection: "row", alignItems: "center", gap: 20 },
+  cardFooter: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 12,
+    width: "100%",
+  },
+  attendeesInfo: {
+    flex: 1,
+    minWidth: 0,
+    gap: 5,
+  },
+  hostInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  hostLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    flexShrink: 1,
+  },
+  hostName: {
+    fontWeight: "600",
+    flexShrink: 1,
+    textDecorationLine: "underline",
+    color: "#17191D",
+  },
   attendeesJoined: {
-    marginTop: 30,
+    color: "#5e5e5e",
   },
   joinButton: {
-    backgroundColor: "orange",
-    flex: 1,
-    alignSelf: "center",
+    backgroundColor: "#ffd735",
+    minWidth: 112,
+    minHeight: 48,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 15,
-    marginTop: 10,
+    justifyContent: "center",
+    alignItems: "center",
   },
-  joinButtonText: { fontSize: 24, alignSelf: "center" },
+  leaveButton: {
+    backgroundColor: "#ef4949",
+    borderWidth: 1,
+    borderColor: "#D1D5DB",
+  },
+  joinButtonText: {
+    fontSize: 16,
+    fontWeight: "bold",
+    textAlign: "center",
+  },
 });

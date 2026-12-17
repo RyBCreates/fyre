@@ -305,6 +305,12 @@ export default function Index() {
               onJoinPress={() => handleToggleJoin(event)}
               isPending={pendingRunIds.has(event.id)}
               isRefreshRequired={runsNeedRefresh}
+              onCardPress={() =>
+                router.push({
+                  pathname: "/run/[id]",
+                  params: { id: event.id },
+                })
+              }
             />
           ))}
         {hasMoreRuns && !isLoading && !runsNeedRefresh && (
@@ -406,4 +412,5 @@ const styles = StyleSheet.create({
 // Charcoal: #17191D
 // Background: #F7F7F5
 // Fyre Orange: #FF6B35
+// Primary action buttons: #FFD735
 // Cards: #FFFFFF

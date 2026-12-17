@@ -8,6 +8,8 @@ const formatRun = (row) => {
     startsAt: row.starts_at.toISOString(),
     attendeeCount: Number(row.attendee_count ?? 0),
     isJoined: row.is_joined ?? false,
+    hostUserId: row.host_user_id ?? null,
+    hostDisplayName: row.host_display_name ?? null,
   };
 };
 
