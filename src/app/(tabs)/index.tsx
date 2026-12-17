@@ -43,6 +43,7 @@ export default function Index() {
   const pendingJoinRequestsRef = useRef<Set<string>>(new Set());
   const isLoadingMoreRef = useRef(false);
   const filterVersionRef = useRef(0);
+  const lastLoadedFilterRef = useRef<DifficultyFilter | null>(null);
 
   const handleToggleJoin = async (event: RunEvent) => {
     if (pendingJoinRequestsRef.current.has(event.id) || runsNeedRefresh) {
@@ -74,31 +75,22 @@ export default function Index() {
         throw new Error(`Failed to update attendance: ${response.status}`);
       }
 
-      try {
-        await fetchRuns();
-      } catch (error) {
-        setRunsNeedRefresh(true);
-        console.error("Error fetching runs after update", error);
-        Alert.alert("Network Error", "Would you like to try again?", [
-          { text: "Cancel" },
-          {
-            text: "Retry",
-            onPress: async () => {
-              try {
-                await fetchRuns();
-              } catch (error) {
-                setRunsNeedRefresh(true);
-                console.error("Retry failed", error);
+      setRunEvents((previousRuns) =>
+        previousRuns.map((run) => {
+          if (run.id !== event.id) {
+            return run;
+          }
 
-                Alert.alert(
-                  "Still Unable to Refresh",
-                  "Your attendance may have changed, but we couldn't retrieve the latest information. Please try again when your connection is restored.",
-                );
-              }
-            },
-          },
-        ]);
-      }
+          return {
+            ...run,
+            isJoined: !run.isJoined,
+            attendeeCount: Math.max(
+              0,
+              run.attendeeCount + (run.isJoined ? -1 : 1),
+            ),
+          };
+        }),
+      );
     } catch (error) {
       console.error("Error updating attendance", error);
       Alert.alert("An error has occurred", "Attendance not updated");
@@ -125,6 +117,7 @@ export default function Index() {
   };
 
   const handleHostRunPress = () => {
+    lastLoadedFilterRef.current = null;
     router.push("/host-run");
   };
 
@@ -241,9 +234,13 @@ export default function Index() {
 
   useFocusEffect(
     useCallback(() => {
+      if (lastLoadedFilterRef.current === difficultyFilter) {
+        return;
+      }
       const loadRuns = async () => {
         try {
           await fetchRuns();
+          lastLoadedFilterRef.current = difficultyFilter;
         } catch (error) {
           console.error("Failed to load run events", error);
           setRunsNeedRefresh(true);
@@ -252,7 +249,7 @@ export default function Index() {
         }
       };
       loadRuns();
-    }, [fetchRuns]),
+    }, [fetchRuns, difficultyFilter]),
   );
 
   return (
