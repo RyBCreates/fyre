@@ -57,7 +57,10 @@ export default function HostRun() {
       return;
     }
 
-    const newRunEvent: Omit<RunEvent, "id" | "attendeeCount" | "isJoined"> = {
+    const newRunEvent: Omit<
+      RunEvent,
+      "id" | "attendeeCount" | "isJoined" | "hostUserId" | "hostDisplayName"
+    > = {
       title: runTitle.trim(),
       startLocation: runStartLocation.trim(),
       distanceMiles: distance,
@@ -74,7 +77,7 @@ export default function HostRun() {
       if (!token) {
         throw new Error("No authentication token found");
       }
-      
+
       const response = await fetch(`${BASE_URL}/runs`, {
         method: "POST",
         headers: {

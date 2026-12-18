@@ -220,4 +220,79 @@ const leaveRunEvent = async (req, res) => {
   }
 };
 
-module.exports = { getRuns, createRunEvent, joinRunEvent, leaveRunEvent };
+const getRunDetails = async (req, res) => {
+  try {
+    const runId = req.params.runId;
+    const userId = req.userId;
+
+    const result = await pool.query(
+      `
+      SELECT
+          r.*,
+          host.display_name AS host_display_name,
+          (
+          SELECT COUNT(*)
+          FROM run_attendees
+          WHERE run_event_id = r.id
+          ) AS attendee_count,
+      EXISTS (
+          SELECT 1
+          FROM run_attendees
+          WHERE run_event_id = r.id
+          AND user_id = $2
+              ) AS is_joined
+      FROM run_events AS r
+      LEFT JOIN users AS host
+          ON host.id = r.host_user_id
+      WHERE r.id = $1;
+    `,
+      [runId, userId],
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        error: "Run does not exist",
+      });
+    }
+
+    const attendeesResult = await pool.query(
+      `
+  SELECT
+    u.id AS user_id,
+    u.display_name
+  FROM run_attendees AS a
+  JOIN users AS u
+    ON u.id = a.user_id
+  WHERE a.run_event_id = $1
+  ORDER BY u.display_name ASC;
+  `,
+      [runId],
+    );
+
+    const attendees = attendeesResult.rows.map((row) => ({
+      userId: row.user_id,
+      displayName: row.display_name,
+    }));
+
+    const event = formatRun(result.rows[0]);
+
+    res.status(200).json({
+      event,
+      attendees,
+    });
+  } catch (error) {
+    console.error(
+      "There was an error getting the run details from the database",
+      error,
+    );
+    res.status(500).json({ error: "Database error" });
+  }
+};
+
+module.exports = {
+  getRuns,
+  createRunEvent,
+  joinRunEvent,
+  leaveRunEvent,
+  getRunDetails,
+};

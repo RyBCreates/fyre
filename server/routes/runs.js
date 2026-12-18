@@ -7,9 +7,11 @@ const {
   createRunEvent,
   joinRunEvent,
   leaveRunEvent,
+  getRunDetails,
 } = require("../controllers/runs");
 
 router.get("/", requireAuth, getRuns);
+router.get("/:runId", requireAuth, getRunDetails);
 router.post("/", requireAuth, createRunEvent);
 router.post("/:runId/join", requireAuth, joinRunEvent);
 router.delete("/:runId/join", requireAuth, leaveRunEvent);
