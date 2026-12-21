@@ -111,6 +111,10 @@ export default function Profile() {
     }, []),
   );
 
+  const handleIncomingRequestsPress = () => {
+    router.push("/friends/requests");
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView
@@ -153,9 +157,15 @@ export default function Profile() {
               <ActivityCard key={activity.id} activity={activity} />
             ))}
         <View style={styles.section}>
-          <Text style={[styles.friendsListTitle, styles.sectionTitle]}>
-            Friends
-          </Text>
+          <View style={styles.friendsListHeader}>
+            <Text style={styles.friendsListTitle}>Friends</Text>
+            <Pressable
+              style={styles.friendRequests}
+              onPress={handleIncomingRequestsPress}
+            >
+              <Text style={styles.friendRequestsText}>Incoming Requests</Text>
+            </Pressable>
+          </View>
           <View style={styles.friendsListAvatars}>
             <Avatar />
             <Avatar />
@@ -174,7 +184,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "flex-start",
-    paddingTop: 12,
+    paddingHorizontal: 20,
     gap: 20,
   },
   scrollView: {
@@ -217,6 +227,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     textAlign: "center",
   },
-  friendsListTitle: {},
+  friendsListHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    width: "100%",
+    borderBottomWidth: 1,
+    borderBottomColor: "#000",
+    marginBottom: 10,
+  },
+  friendsListTitle: {
+    fontSize: 24,
+    fontWeight: "bold",
+    alignSelf: "flex-start",
+    paddingLeft: 20,
+  },
+  friendRequests: {},
+  friendRequestsText: { fontSize: 16, textDecorationLine: "underline" },
   friendsListAvatars: { flexDirection: "row", gap: 8 },
 });

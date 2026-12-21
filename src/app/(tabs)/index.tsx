@@ -338,7 +338,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "flex-start",
-    paddingTop: 12,
     gap: 20,
   },
   scrollView: {
@@ -353,7 +352,6 @@ const styles = StyleSheet.create({
   secondaryTitle: {
     color: "#FFFFFF",
     fontSize: 16,
-    marginTop: 12,
   },
 
   runsLoadingContainer: {

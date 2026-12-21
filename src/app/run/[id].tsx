@@ -97,8 +97,8 @@ export default function RunDetails() {
             </View>
           </View>
         )}
-        <Pressable disabled={true}>
-          <Text>Join Run</Text>
+        <Pressable style={styles.joinButton} disabled={true}>
+          <Text style={styles.joinButtonText}>Join Run</Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -112,6 +112,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-start",
     paddingTop: 60,
     gap: 24,
+    paddingHorizontal: 20,
   },
   runDetailsContent: { paddingHorizontal: 20 },
   runEventTitle: { fontSize: 24, fontWeight: 500 },
@@ -127,5 +128,21 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 600,
     textDecorationLine: "underline",
+  },
+  joinButton: {
+    backgroundColor: "#ffd735",
+    minWidth: 112,
+    minHeight: 48,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 15,
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 10,
+  },
+  joinButtonText: {
+    fontSize: 16,
+    fontWeight: "bold",
+    textAlign: "center",
   },
 });

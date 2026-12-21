@@ -73,6 +73,13 @@ export function RootNavigator() {
             title: "Run Details",
           }}
         />
+        <Stack.Screen
+          name="friends/requests"
+          options={{
+            headerShown: true,
+            title: "Incoming Friend Requests",
+          }}
+        />
       </Stack.Protected>
     </Stack>
   );

@@ -1,0 +1,81 @@
+import { BASE_URL } from "@/config/api";
+import type { IncomingFriendRequest } from "@/types/IncomingFriendRequest";
+import { ApiError } from "./authAPI";
+
+type SendFriendRequestResponse = {
+  status: "pending";
+  createdAt: string;
+};
+
+type AcceptFriendRequestResponse = {
+  status: "accepted";
+  createdAt: string;
+};
+
+export async function getFriendRequests(
+  token: string,
+): Promise<IncomingFriendRequest[]> {
+  const response = await fetch(`${BASE_URL}/friends/requests/incoming`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new ApiError(
+      data.error || "Unable to Get Friend Requests",
+      response.status,
+    );
+  }
+
+  return data;
+}
+
+export async function sendFriendRequest(
+  receiverId: string,
+  token: string,
+): Promise<SendFriendRequestResponse> {
+  const response = await fetch(`${BASE_URL}/friends/request`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ receiverId }),
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new ApiError(
+      data.error || "Unable to Create Friend Request",
+      response.status,
+    );
+  }
+
+  return data;
+}
+
+export async function acceptFriendRequest(
+  senderId: string,
+  token: string,
+): Promise<AcceptFriendRequestResponse> {
+  const response = await fetch(
+    `${BASE_URL}/friends/requests/${senderId}/accept`,
+    {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+  const data = await response.json();
+  if (!response.ok) {
+    throw new ApiError(
+      data.error || "Unable to Accept Friend Request",
+      response.status,
+    );
+  }
+
+  return data;
+}

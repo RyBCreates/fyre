@@ -7,7 +7,7 @@ const {
 } = require("../controllers/friends");
 const { requireAuth } = require("../middleware/requireAuth");
 
-router.get("/incoming", requireAuth, getFriendRequests);
+router.get("/requests/incoming", requireAuth, getFriendRequests);
 router.post("/request", requireAuth, sendFriendRequest);
 router.patch("/requests/:senderId/accept", requireAuth, acceptFriendRequest);
 
