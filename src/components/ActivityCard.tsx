@@ -2,7 +2,7 @@ import type { Activity } from "@/types/Activity";
 import { StyleSheet, Text, View } from "react-native";
 
 type ActivityCardProps = {
-  activity: Activity;
+  activity: Activity; 
 };
 
 export default function ActivityCard({ activity }: ActivityCardProps) {

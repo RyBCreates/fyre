@@ -125,8 +125,40 @@ const getFriendRequests = async (req, res) => {
   }
 };
 
+const getFriendsList = async (req, res) => {
+  try {
+    const userId = req.userId;
+
+    const result = await pool.query(
+      `
+      SELECT
+            u.display_name,
+            u.id AS friend_id
+        FROM friend_requests AS fr
+        JOIN users AS u
+            ON (fr.sender_id = $1 AND u.id = fr.receiver_id) OR (fr.receiver_id = $1 AND u.id = fr.sender_id)
+        WHERE fr.status = 'accepted'
+    `,
+      [userId],
+    );
+
+    const currentFriends = result.rows.map((row) => {
+      return {
+        userId: row.friend_id,
+        displayName: row.display_name,
+      };
+    });
+
+    res.status(200).json(currentFriends);
+  } catch (error) {
+    console.error("Error getting friends", error);
+    res.status(500).json({ error: "Server error" });
+  }
+};
+
 module.exports = {
   sendFriendRequest,
   acceptFriendRequest,
   getFriendRequests,
+  getFriendsList,
 };

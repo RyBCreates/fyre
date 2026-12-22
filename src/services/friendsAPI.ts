@@ -1,4 +1,5 @@
 import { BASE_URL } from "@/config/api";
+import type { Friend } from "@/types/Friend";
 import type { IncomingFriendRequest } from "@/types/IncomingFriendRequest";
 import { ApiError } from "./authAPI";
 
@@ -73,6 +74,24 @@ export async function acceptFriendRequest(
   if (!response.ok) {
     throw new ApiError(
       data.error || "Unable to Accept Friend Request",
+      response.status,
+    );
+  }
+
+  return data;
+}
+
+export async function getFriendsList(token: string): Promise<Friend[]> {
+  const response = await fetch(`${BASE_URL}/friends`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new ApiError(
+      data.error || "Unable to Retrieve Friends List",
       response.status,
     );
   }

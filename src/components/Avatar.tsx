@@ -1,17 +1,35 @@
+import type { Friend } from "@/types/Friend";
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
-export default function Avatar() {
+type AvatarProps = {
+  friend: Friend;
+};
+
+export default function Avatar({ friend }: AvatarProps) {
+  const router = useRouter();
+
+  const handleAvatarPress = () => {
+    if (!friend.userId) {
+      return;
+    }
+
+    router.push({
+      pathname: "/runner/[id]",
+      params: { id: friend.userId },
+    });
+  };
   return (
     <View style={styles.container}>
-      <View style={styles.profileAvatar}>
+      <Pressable style={styles.profileAvatar} onPress={handleAvatarPress}>
         <Ionicons
           name="person-outline"
-          size={24}
+          size={36}
           style={styles.icon}
         ></Ionicons>
-        <Text style={styles.name}>Profile Name</Text>
-      </View>
+        <Text style={styles.name}>{friend.displayName}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -23,9 +41,15 @@ const styles = StyleSheet.create({
   profileAvatar: {
     alignItems: "center",
     gap: 8,
+    borderColor: "#000",
+    borderWidth: 1,
+    minWidth: 80,
+    padding: 5,
+    borderRadius: 5,
   },
-  icon: { backgroundColor: "#FFF", borderRadius: 20, padding: 2, maxWidth: 29 },
+  icon: { backgroundColor: "#FFF", borderRadius: 25, padding: 4 },
   name: {
-    fontSize: 10,
+    fontSize: 14,
+    fontWeight: 500,
   },
 });

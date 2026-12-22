@@ -2,24 +2,38 @@ import ActivityCard from "@/components/ActivityCard";
 import Avatar from "@/components/Avatar";
 import StatsCard from "@/components/StatsCard";
 import { AuthContext } from "@/context/AuthContext";
+import { getFriendsList } from "@/services/friendsAPI";
 import type { Activity } from "@/types/Activity";
+import type { Friend } from "@/types/Friend";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { useFocusEffect, useRouter } from "expo-router";
+import * as SecureStore from "expo-secure-store";
 import { useCallback, useContext, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function Profile() {
   const router = useRouter();
 
   const [activities, setActivities] = useState<Activity[]>([]);
+  const [friends, setFriends] = useState<Friend[]>([]);
 
   const [miles, setMiles] = useState(0);
   const [totalRuns, setTotalRuns] = useState(0);
 
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+
+  const [isGettingFriends, setIsGettingFriends] = useState(true);
+  const [friendsLoadError, setFriendsLoadError] = useState(false);
 
   const handleSettingsPress = () => {
     router.push("/settings");
@@ -115,6 +129,33 @@ export default function Profile() {
     router.push("/friends/requests");
   };
 
+  useFocusEffect(
+    useCallback(() => {
+      const loadUserFriends = async () => {
+        try {
+          setIsGettingFriends(true);
+          setFriendsLoadError(false);
+
+          const token = await SecureStore.getItemAsync("fyre_session_token");
+
+          if (!token) {
+            throw new Error("No authentication token found");
+          }
+
+          const currentFriends = await getFriendsList(token);
+
+          setFriends(currentFriends);
+        } catch (error) {
+          setFriendsLoadError(true);
+        } finally {
+          setIsGettingFriends(false);
+        }
+      };
+
+      loadUserFriends();
+    }, []),
+  );
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView
@@ -158,7 +199,9 @@ export default function Profile() {
             ))}
         <View style={styles.section}>
           <View style={styles.friendsListHeader}>
-            <Text style={styles.friendsListTitle}>Friends</Text>
+            <Text style={styles.friendsListTitle}>
+              Friends {friends.length > 0 ? `- (${friends.length})` : ""}
+            </Text>
             <Pressable
               style={styles.friendRequests}
               onPress={handleIncomingRequestsPress}
@@ -167,10 +210,17 @@ export default function Profile() {
             </Pressable>
           </View>
           <View style={styles.friendsListAvatars}>
-            <Avatar />
-            <Avatar />
-            <Avatar />
-            <Avatar />
+            {friendsLoadError && <Text>Could not load friends list</Text>}
+            {isGettingFriends && <ActivityIndicator />}
+            {!isGettingFriends && !friendsLoadError && friends.length === 0 && (
+              <Text style={styles.noActivities}>No Friends Yet!</Text>
+            )}
+            {!isGettingFriends &&
+              !friendsLoadError &&
+              friends.length > 0 &&
+              friends.map((friend) => (
+                <Avatar key={friend.userId} friend={friend} />
+              ))}
           </View>
         </View>
       </ScrollView>
