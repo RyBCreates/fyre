@@ -13,6 +13,11 @@ type AcceptFriendRequestResponse = {
   createdAt: string;
 };
 
+type DeclineFriendRequestResponse = {
+  status: "declined";
+  createdAt: string;
+};
+
 export async function getFriendRequests(
   token: string,
 ): Promise<IncomingFriendRequest[]> {
@@ -92,6 +97,51 @@ export async function getFriendsList(token: string): Promise<Friend[]> {
   if (!response.ok) {
     throw new ApiError(
       data.error || "Unable to Retrieve Friends List",
+      response.status,
+    );
+  }
+
+  return data;
+}
+
+export async function removeFriend(
+  friendId: string,
+  token: string,
+): Promise<void> {
+  const response = await fetch(`${BASE_URL}/friends/${friendId}`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (!response.ok) {
+    const data = await response.json();
+
+    throw new ApiError(
+      data.error || "Unable to Remove Friend",
+      response.status,
+    );
+  }
+}
+
+export async function declineFriendRequest(
+  senderId: string,
+  token: string,
+): Promise<DeclineFriendRequestResponse> {
+  const response = await fetch(
+    `${BASE_URL}/friends/requests/${senderId}/decline`,
+    {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+  const data = await response.json();
+  if (!response.ok) {
+    throw new ApiError(
+      data.error || "Unable to Decline Friend Request",
       response.status,
     );
   }

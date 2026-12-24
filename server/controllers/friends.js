@@ -156,9 +156,81 @@ const getFriendsList = async (req, res) => {
   }
 };
 
+const declineFriendRequest = async (req, res) => {
+  try {
+    const userId = req.userId;
+    const senderId = req.params?.senderId;
+
+    if (typeof senderId !== "string") {
+      return res.status(400).json({
+        error: "Id is not a string",
+      });
+    }
+
+    const normalizedSenderId = senderId.trim();
+
+    if (!normalizedSenderId) {
+      return res.status(400).json({ error: "Sender Id is invalid or missing" });
+    }
+
+    const result = await pool.query(
+      "UPDATE friend_requests SET status = 'declined' WHERE (sender_id = $1 AND receiver_id = $2) AND (status = 'pending') RETURNING status, created_at",
+      [normalizedSenderId, userId],
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: "Request not found" });
+    }
+
+    const declinedFriendRequest = {
+      status: result.rows[0].status,
+      createdAt: result.rows[0].created_at,
+    };
+
+    res.status(200).json(declinedFriendRequest);
+  } catch (error) {
+    console.error("Error declining friend request", error);
+    res.status(500).json({ error: "Server error" });
+  }
+};
+
+const removeFriend = async (req, res) => {
+  try {
+    const userId = req.userId;
+    const friendId = req.params?.friendId;
+
+    if (typeof friendId !== "string") {
+      return res.status(400).json({
+        error: "Id is not a string",
+      });
+    }
+
+    const normalizedFriendId = friendId.trim();
+
+    if (!normalizedFriendId) {
+      return res.status(400).json({ error: "Friend Id is invalid or missing" });
+    }
+    const result = await pool.query(
+      "DELETE FROM friend_requests WHERE ((sender_id = $1 AND receiver_id = $2) OR (sender_id = $2 AND receiver_id = $1)) AND (status = 'accepted') RETURNING sender_id, receiver_id",
+      [normalizedFriendId, userId],
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: "Request not found" });
+    }
+
+    return res.sendStatus(204);
+  } catch (error) {
+    console.error("Error removing friend", error);
+    res.status(500).json({ error: "Server error" });
+  }
+};
+
 module.exports = {
   sendFriendRequest,
   acceptFriendRequest,
   getFriendRequests,
   getFriendsList,
+  declineFriendRequest,
+  removeFriend,
 };

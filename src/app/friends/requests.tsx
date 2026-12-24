@@ -1,73 +1,40 @@
-import { acceptFriendRequest, getFriendRequests } from "@/services/friendsAPI";
-import type { IncomingFriendRequest } from "@/types/IncomingFriendRequest";
-import * as SecureStore from "expo-secure-store";
-import { useEffect, useState } from "react";
+import { useFriendRequests } from "@/hooks/useFriendRequests";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function FriendRequests() {
-  const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const {
+    isLoading,
+    errorMessage,
+    incomingRequests,
+    acceptingSenderId,
+    decliningSenderId,
+    declineRequest,
+    acceptRequest,
+  } = useFriendRequests();
 
-  const [incomingRequests, setIncomingRequests] = useState<
-    IncomingFriendRequest[]
-  >([]);
-
-  const [acceptingSenderId, setAcceptingSenderId] = useState<string | null>(
-    null,
-  );
-
-  useEffect(() => {
-    const loadFriendRequests = async () => {
-      try {
-        setIsLoading(true);
-        setErrorMessage(null);
-        setIncomingRequests([]);
-
-        const token = await SecureStore.getItemAsync("fyre_session_token");
-
-        if (!token) {
-          throw new Error("No authentication token found");
-        }
-
-        const friendRequests = await getFriendRequests(token);
-        setIncomingRequests(friendRequests);
-      } catch (error) {
-        const message =
-          error instanceof Error
-            ? error.message
-            : "Unable to load friend requests";
-
-        setErrorMessage(message);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    loadFriendRequests();
-  }, []);
+  const isProcessingRequest =
+    acceptingSenderId !== null || decliningSenderId !== null;
 
   const handleAcceptPress = async (senderId: string) => {
     try {
-      setAcceptingSenderId(senderId);
-
-      const token = await SecureStore.getItemAsync("fyre_session_token");
-
-      if (!token) {
-        throw new Error("No authentication token found");
-      }
-
-      await acceptFriendRequest(senderId, token);
-
-      setIncomingRequests((previousRequests) =>
-        previousRequests.filter((request) => request.senderId !== senderId),
-      );
+      await acceptRequest(senderId);
     } catch (error) {
       Alert.alert(
         "Something went wrong",
         "Could not accept friend request, please try again",
       );
-    } finally {
-      setAcceptingSenderId(null);
+    }
+  };
+
+  const handleDeclinePress = async (senderId: string) => {
+    try {
+      await declineRequest(senderId);
+    } catch (error) {
+      Alert.alert(
+        "Something went wrong",
+        "Could not decline friend request, please try again",
+      );
     }
   };
 
@@ -91,7 +58,7 @@ export default function FriendRequests() {
               <Pressable
                 style={styles.incomingRequestAcceptButton}
                 onPress={() => handleAcceptPress(request.senderId)}
-                disabled={acceptingSenderId !== null}
+                disabled={isProcessingRequest}
               >
                 <Text style={styles.incomingRequestAcceptButtonText}>
                   Accept
@@ -99,7 +66,8 @@ export default function FriendRequests() {
               </Pressable>
               <Pressable
                 style={styles.incomingRequestDeclineButton}
-                disabled={true}
+                onPress={() => handleDeclinePress(request.senderId)}
+                disabled={isProcessingRequest}
               >
                 <Text style={styles.incomingRequestDeclineButtonText}>
                   Decline
