@@ -1,6 +1,7 @@
 import { BASE_URL } from "@/config/api";
 import type { Friend } from "@/types/Friend";
 import type { IncomingFriendRequest } from "@/types/IncomingFriendRequest";
+import type { RelationshipStatus } from "@/types/RelationshipStatus";
 import { ApiError } from "./authAPI";
 
 type SendFriendRequestResponse = {
@@ -147,4 +148,52 @@ export async function declineFriendRequest(
   }
 
   return data;
+}
+
+export async function getRelationshipStatus(
+  runnerId: string,
+  token: string,
+): Promise<RelationshipStatus> {
+  const response = await fetch(
+    `${BASE_URL}/friends/relationships/${runnerId}`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+  const data = await response.json();
+  if (!response.ok) {
+    throw new ApiError(
+      data.error || "Unable to get Relationship Status",
+      response.status,
+    );
+  }
+
+  return data.relationship;
+}
+
+export async function cancelFriendRequest(
+  receiverId: string,
+  token: string,
+): Promise<void> {
+  const response = await fetch(
+    `${BASE_URL}/friends/requests/${receiverId}/cancel`,
+    {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  if (!response.ok) {
+    const data = await response.json();
+
+    throw new ApiError(
+      data.error || "Unable to Cancel Friend Request",
+      response.status,
+    );
+  }
 }

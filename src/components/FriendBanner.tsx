@@ -74,6 +74,7 @@ export default function FriendBanner({
       ],
     );
   };
+  
   return (
     <View style={styles.container}>
       <View style={styles.friendBanner}>

@@ -29,7 +29,6 @@ const styles = StyleSheet.create({
     padding: 20,
     marginLeft: 15,
     marginRight: 15,
-
     gap: 10,
   },
   heading: {
