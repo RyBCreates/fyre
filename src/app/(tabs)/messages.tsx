@@ -10,7 +10,6 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-
 export default function Messages() {
   const { conversations, isGettingConversations, conversationsLoadError } =
     useConversations();
@@ -71,12 +70,19 @@ export default function Messages() {
                         })
                       }
                     >
-                      <View style={styles.conversationInfo}>
-                        <Text style={styles.conversationName}>
-                          {conversation.title ??
-                            conversation.displayName ??
-                            "Conversation"}
-                        </Text>
+                      <View style={styles.conversationContent}>
+                        <View style={styles.conversationInfo}>
+                          <Text style={styles.conversationName}>
+                            {conversation.title ??
+                              conversation.displayName ??
+                              "Conversation"}
+                          </Text>
+                          {conversation.unreadCount > 0 && (
+                            <Text style={styles.conversationUnreadCount}>
+                              {conversation.unreadCount}
+                            </Text>
+                          )}
+                        </View>
                         <Text style={styles.recentMessage} numberOfLines={1}>
                           {conversation.lastMessage ??
                             "No messages, say hello!"}
@@ -141,7 +147,7 @@ const styles = StyleSheet.create({
     fontWeight: 500,
   },
   recentConversations: {
-    backgroundColor: "#00000030",
+    backgroundColor: "#ffffff30",
     width: "90%",
     alignSelf: "center",
   },
@@ -152,13 +158,23 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   conversationButton: {},
+  conversationContent: { gap: 10 },
   conversationInfo: {
-    gap: 10,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   conversationName: { fontSize: 22 },
+  conversationUnreadCount: {
+    fontSize: 18,
+    backgroundColor: "#000",
+    color: "#FFF",
+    paddingVertical: 2,
+    paddingHorizontal: 6,
+    borderRadius: 25,
+  },
   recentMessage: {
     fontSize: 14,
-    backgroundColor: "red",
     overflow: "hidden",
     width: "100%",
   },

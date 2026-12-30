@@ -24,25 +24,20 @@ export default function Conversation() {
 }
 
 function ConversationContent({ conversationId }: { conversationId: string }) {
-  const {
-    messages,
-    isGettingMessages,
-    messagesLoadError,
-    hasMore,
-    nextCursor,
-    isSendingMessage,
-    sendNewMessage,
-  } = useMessages(conversationId);
-
   const [message, setMessage] = useState("");
 
   const auth = useContext(AuthContext);
 
-  if (auth === null) {
-    throw new Error("Auth Provider is missing");
-  }
-
-  const currentUser = auth.currentUser;
+  const currentUser = auth?.currentUser;
+  const {
+    messages,
+    isGettingMessages,
+    messagesLoadError,
+    isSendingMessage,
+    isLoadingOlderMessages,
+    loadOlderMessages,
+    sendNewMessage,
+  } = useMessages(conversationId, currentUser?.userId);
 
   const canSendMessage =
     !isGettingMessages &&
@@ -50,6 +45,10 @@ function ConversationContent({ conversationId }: { conversationId: string }) {
     !messagesLoadError &&
     !!currentUser &&
     message.trim().length > 0;
+
+  if (auth === null) {
+    throw new Error("Auth Provider is missing");
+  }
 
   const handleSendMessage = async () => {
     if (!canSendMessage) {
@@ -81,6 +80,11 @@ function ConversationContent({ conversationId }: { conversationId: string }) {
         contentContainerStyle={styles.scrollContent}
         data={messages}
         inverted
+        onEndReached={loadOlderMessages}
+        onEndReachedThreshold={0.3}
+        ListFooterComponent={
+          isLoadingOlderMessages ? <ActivityIndicator /> : undefined
+        }
         keyExtractor={(item) => item.messageId}
         renderItem={({ item }) => {
           const isMine = item.senderId === currentUser?.userId;

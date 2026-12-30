@@ -1,10 +1,17 @@
-import { getMessages, sendMessage } from "@/services/messagingAPI";
+import {
+    getMessages,
+    markMessagesAsRead,
+    sendMessage,
+} from "@/services/messagingAPI";
 import type { Message } from "@/types/Messaging";
 import { useFocusEffect } from "expo-router";
 import * as SecureStore from "expo-secure-store";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
-export function useMessages(conversationId: string) {
+export function useMessages(
+  conversationId: string,
+  currentUserId: string | undefined,
+) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isGettingMessages, setIsGettingMessages] = useState(true);
   const [messagesLoadError, setMessagesLoadError] = useState(false);
@@ -13,9 +20,46 @@ export function useMessages(conversationId: string) {
 
   const [isSendingMessage, setIsSendingMessage] = useState(false);
 
+  const [isLoadingOlderMessages, setIsLoadingOlderMessages] = useState(false);
+
+  const paginationRef = useRef<{
+    nextCursor: string | null;
+    isLoading: boolean;
+  } | null>(null);
+
+  const markIncomingMessagesAsRead = useCallback(
+    async (loadedMessages: Message[], token: string) => {
+      if (!currentUserId) {
+        return;
+      }
+      try {
+        const incomingMessageIds = loadedMessages
+          .filter((message) => message.senderId !== currentUserId)
+          .map((message) => message.messageId);
+
+        if (incomingMessageIds.length === 0) {
+          return;
+        }
+        await markMessagesAsRead(conversationId, incomingMessageIds, token);
+      } catch (error) {
+        console.error("Failure to update messages as read", error);
+      }
+    },
+    [conversationId, currentUserId],
+  );
+
   useFocusEffect(
     useCallback(() => {
       let isActive = true;
+
+      const paginationSession = {
+        nextCursor: null as string | null,
+        isLoading: false,
+      };
+
+      paginationRef.current = paginationSession;
+
+      setIsLoadingOlderMessages(false);
 
       const loadUserMessages = async () => {
         try {
@@ -34,6 +78,12 @@ export function useMessages(conversationId: string) {
             setMessages(currentMessages.messages);
             setHasMore(currentMessages.hasMore);
             setNextCursor(currentMessages.nextCursor);
+
+            await markIncomingMessagesAsRead(currentMessages.messages, token);
+
+            if (isActive) {
+              paginationSession.nextCursor = currentMessages.nextCursor;
+            }
           }
         } catch (error) {
           if (isActive) {
@@ -50,8 +100,9 @@ export function useMessages(conversationId: string) {
 
       return () => {
         isActive = false;
+        paginationRef.current = null;
       };
-    }, [conversationId]),
+    }, [conversationId, currentUserId, markIncomingMessagesAsRead]),
   );
 
   const sendNewMessage = async (content: string) => {
@@ -82,13 +133,68 @@ export function useMessages(conversationId: string) {
     }
   };
 
+  const loadOlderMessages = async () => {
+    const session = paginationRef.current;
+
+    if (
+      !session ||
+      !session.nextCursor ||
+      session.isLoading ||
+      isGettingMessages ||
+      messagesLoadError
+    ) {
+      return;
+    }
+
+    const cursor = session.nextCursor;
+
+    session.isLoading = true;
+    setIsLoadingOlderMessages(true);
+
+    try {
+      const token = await SecureStore.getItemAsync("fyre_session_token");
+
+      if (!token) {
+        throw new Error("No authentication token found");
+      }
+
+      if (paginationRef.current !== session) {
+        return;
+      }
+
+      const olderMessages = await getMessages(conversationId, token, cursor);
+
+      if (paginationRef.current !== session) {
+        return;
+      }
+
+      setMessages((previousMessages) => [
+        ...previousMessages,
+        ...olderMessages.messages,
+      ]);
+
+      session.nextCursor = olderMessages.nextCursor;
+
+      setHasMore(olderMessages.hasMore);
+      setNextCursor(olderMessages.nextCursor);
+
+      await markIncomingMessagesAsRead(olderMessages.messages, token);
+    } catch (error) {
+      console.error("Failure to load older messages", error);
+    } finally {
+      if (paginationRef.current === session) {
+        session.isLoading = false;
+        setIsLoadingOlderMessages(false);
+      }
+    }
+  };
   return {
     messages,
     isGettingMessages,
     messagesLoadError,
-    hasMore,
-    nextCursor,
     isSendingMessage,
+    isLoadingOlderMessages,
+    loadOlderMessages,
     sendNewMessage,
   };
 }

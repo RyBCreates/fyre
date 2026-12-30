@@ -98,3 +98,31 @@ export async function sendMessage(
 
   return data;
 }
+
+export async function markMessagesAsRead(
+  conversationId: string,
+  messageIds: string[],
+  token: string,
+): Promise<{ markedCount: number }> {
+  const response = await fetch(
+    `${BASE_URL}/conversations/${conversationId}/read`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ messageIds }),
+    },
+  );
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new ApiError(
+      data.error || "Unable to Update Read Messages",
+      response.status,
+    );
+  }
+
+  return data;
+}
