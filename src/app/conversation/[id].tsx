@@ -1,119 +1,91 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { AuthContext } from "@/context/AuthContext";
+import { useMessages } from "@/hooks/useMessages";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useContext, useState } from "react";
 import {
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import type { Message } from "@/types/Message";
-
-
-const messages: Message[] = [
-  {
-    id: "message-1",
-    conversationId: "1",
-    senderId: "user-2",
-    text: "Hey, it is me Claudia!",
-  },
-  {
-    id: "message-2",
-    conversationId: "1",
-    senderId: "user-1",
-    text: "Hey! Want to go running tomorrow?",
-  },
-  {
-    id: "message-3",
-    conversationId: "2",
-    senderId: "user-3",
-    text: "Want to go run later?",
-  },
-];
 
 export default function Conversation() {
-  const [allMessages, setAllMessages] = useState<Message[]>(messages);
+  const { id: conversationId } = useLocalSearchParams<{ id: string }>();
+
+  return (
+    <ConversationContent key={conversationId} conversationId={conversationId} />
+  );
+}
+
+function ConversationContent({ conversationId }: { conversationId: string }) {
+  const {
+    messages,
+    isGettingMessages,
+    messagesLoadError,
+    hasMore,
+    nextCursor,
+    isSendingMessage,
+    sendNewMessage,
+  } = useMessages(conversationId);
 
   const [message, setMessage] = useState("");
 
-  const [isLoadingMessages, setIsLoadingMessages] = useState(true);
+  const auth = useContext(AuthContext);
 
-  const { id } = useLocalSearchParams<{ id: string }>();
+  if (auth === null) {
+    throw new Error("Auth Provider is missing");
+  }
 
-  const conversationMessages = allMessages.filter(
-    (message) => message.conversationId === id,
-  );
+  const currentUser = auth.currentUser;
+
+  const canSendMessage =
+    !isGettingMessages &&
+    !isSendingMessage &&
+    !messagesLoadError &&
+    !!currentUser &&
+    message.trim().length > 0;
 
   const handleSendMessage = async () => {
-    if (isLoadingMessages) {
+    if (!canSendMessage) {
       return;
     }
     try {
-      const trimmedMessage = message.trim();
-
-      if (trimmedMessage === "" || !id) {
-        return;
-      }
-      const newMessage: Message = {
-        id: String(Date.now()),
-        conversationId: id,
-        senderId: "user-1",
-        text: trimmedMessage,
-      };
-
-      const updatedMessages = [...allMessages, newMessage];
-
-      await AsyncStorage.setItem(
-        "fyreMessages",
-        JSON.stringify(updatedMessages),
-      );
-
-      setAllMessages(updatedMessages);
+      await sendNewMessage(message);
       setMessage("");
     } catch (error) {
-      console.error("There was an error saving the messages", error);
+      const errorMessage =
+        error instanceof Error ? error.message : "Unable to send message";
+
+      Alert.alert("Message Failed", errorMessage);
     }
   };
 
-  useEffect(() => {
-    const loadMessages = async () => {
-      try {
-        const savedMessages = await AsyncStorage.getItem("fyreMessages");
-
-        if (savedMessages !== null) {
-          const parsedMessages: unknown = JSON.parse(savedMessages);
-
-          if (Array.isArray(parsedMessages)) {
-            setAllMessages(parsedMessages as Message[]);
-          }
-        }
-      } catch (error) {
-        console.error("Error loading saved messages:", error);
-      } finally {
-        setIsLoadingMessages(false);
-      }
-    };
-
-    loadMessages();
-  }, []);
-
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView
+      {isGettingMessages && <ActivityIndicator></ActivityIndicator>}
+      {!isGettingMessages && messagesLoadError && (
+        <Text>Error loading messages.</Text>
+      )}
+      {!isGettingMessages && !messagesLoadError && messages.length === 0 && (
+        <Text>No New Messages</Text>
+      )}
+
+      <FlatList
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
-      >
-        <Text>Conversation ID: {id}</Text>
-        {conversationMessages.length === 0 && <Text>No New Messages</Text>}
-        {conversationMessages.map((message) => {
-          const isMine = message.senderId === "user-1";
+        data={messages}
+        inverted
+        keyExtractor={(item) => item.messageId}
+        renderItem={({ item }) => {
+          const isMine = item.senderId === currentUser?.userId;
           return (
             <View
-              key={message.id}
               style={[
                 styles.messageBubble,
                 isMine ? styles.sentMessage : styles.receivedMessage,
@@ -124,20 +96,22 @@ export default function Conversation() {
                   isMine ? styles.sentMessageText : styles.receivedMessageText
                 }
               >
-                {message.text}
+                {item.content}
               </Text>
             </View>
           );
-        })}
-      </ScrollView>
+        }}
+      />
       <View style={styles.messageInputContainer}>
         <TextInput
           style={styles.messageInput}
           placeholder="Send a message..."
+          placeholderTextColor={"#303030"}
           value={message}
           onChangeText={setMessage}
+          editable={!isSendingMessage}
         ></TextInput>
-        <Pressable onPress={handleSendMessage} disabled={isLoadingMessages}>
+        <Pressable onPress={handleSendMessage} disabled={!canSendMessage}>
           <Ionicons
             style={styles.sendIcon}
             name="send-outline"
@@ -166,7 +140,6 @@ const styles = StyleSheet.create({
   scrollContent: {
     gap: 16,
     paddingBottom: 20,
-    alignItems: "center",
   },
   messageBubble: {
     borderRadius: 25,

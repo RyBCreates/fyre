@@ -1,4 +1,5 @@
 import { useRunnerRelationship } from "@/hooks/useRunnerRelationship";
+import { getOrCreateDirectConversation } from "@/services/messagingAPI";
 import { getPublicProfile } from "@/services/usersAPI";
 import type { PublicProfile } from "@/types/PublicProfile";
 import Ionicons from "@react-native-vector-icons/ionicons";
@@ -50,6 +51,8 @@ function RunnerProfileContent({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
 
   const [isManagingFriendship, setIsManagingFriendship] = useState(false);
+
+  const [isStartingConversation, setIsStartingConversation] = useState(false);
 
   useEffect(() => {
     let isActive = true;
@@ -179,6 +182,33 @@ function RunnerProfileContent({ id }: { id: string }) {
     );
   };
 
+  const handleStartConversation = async () => {
+    try {
+      setIsStartingConversation(true);
+
+      const token = await SecureStore.getItemAsync("fyre_session_token");
+
+      if (!token) {
+        throw new Error("No authentication token found");
+      }
+
+      const conversation = await getOrCreateDirectConversation(id, token);
+
+      router.push({
+        pathname: "/conversation/[id]",
+        params: { id: conversation.conversationId },
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Unable to Get or Create Direct Conversation";
+      Alert.alert("Request failed", message);
+    } finally {
+      setIsStartingConversation(false);
+    }
+  };
+
   const renderRelationshipActions = () => {
     switch (relationship) {
       case "none":
@@ -275,8 +305,8 @@ function RunnerProfileContent({ id }: { id: string }) {
                   styles.relationshipStatusButton,
                   styles.messageFriendButton,
                 ]}
-                onPress={() => router.push("/messages")}
-                disabled={isProcessing}
+                onPress={handleStartConversation}
+                disabled={isStartingConversation}
               >
                 <Ionicons name="chatbubble-outline"></Ionicons>
                 <Text style={styles.friendRequestButtonText}>Message</Text>

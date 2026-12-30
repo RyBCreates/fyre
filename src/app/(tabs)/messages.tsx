@@ -1,73 +1,21 @@
-import type { Message } from "@/types/Message";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useConversations } from "@/hooks/useConversations";
+import { useRouter } from "expo-router";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-type ConversationPreview = {
-  id: string;
-  name: string;
-};
-
-const conversations: ConversationPreview[] = [
-  { id: "1", name: "Claudia" },
-  { id: "2", name: "Eric" },
-  { id: "3", name: "Austin" },
-  {
-    id: "4",
-    name: "Michelle",
-  },
-];
 
 export default function Messages() {
+  const { conversations, isGettingConversations, conversationsLoadError } =
+    useConversations();
+
   const router = useRouter();
-  const [savedMessages, setSavedMessages] = useState<Message[]>([]);
-
-  useFocusEffect(
-    useCallback(() => {
-      const loadMessages = async () => {
-        try {
-          const allMessages = await AsyncStorage.getItem("fyreMessages");
-          if (allMessages !== null) {
-            const parsedMessages: Message[] = JSON.parse(allMessages);
-            setSavedMessages(parsedMessages);
-          }
-        } catch (error) {
-          console.error("Error loading your saved messages", error);
-        }
-      };
-      loadMessages();
-    }, []),
-  );
-
-  const getLatestMessage = (id: string) => {
-    const filteredMessages = savedMessages.filter((message) => {
-      return message.conversationId === id;
-    });
-    const latestMessage = filteredMessages.at(-1);
-    if (latestMessage === undefined) {
-      return "No messages, say hello!";
-    }
-    if (latestMessage.senderId === "user-1") {
-      return `You: ${latestMessage.text}`;
-    } else {
-      return latestMessage.text;
-    }
-  };
-
-  const getLatestMessageIndex = (id: string) => {
-    const lastIndex = savedMessages.findLastIndex((message) => {
-      return message.conversationId === id;
-    });
-    return lastIndex;
-  };
-
-  const sortedConversations = [...conversations].sort((a, b) => {
-    const indexA = getLatestMessageIndex(a.id);
-    const indexB = getLatestMessageIndex(b.id);
-    return indexB - indexA;
-  });
 
   return (
     <SafeAreaView style={styles.container}>
@@ -79,30 +27,66 @@ export default function Messages() {
           <View>
             <Text style={styles.sectionTitle}>Recent Conversations</Text>
           </View>
-          <View style={styles.recentConversations}>
-            {sortedConversations.map((conversation) => (
-              <View key={conversation.id} style={styles.conversation}>
+          {isGettingConversations && <ActivityIndicator></ActivityIndicator>}
+          {conversationsLoadError && (
+            <View>
+              <Text style={styles.conversationsErrorText}>
+                Error Loading Conversations
+              </Text>
+            </View>
+          )}
+          {!conversationsLoadError &&
+            !isGettingConversations &&
+            conversations.length === 0 && (
+              <View>
+                <Text style={styles.noConversationsText}>
+                  You don't have any conversations yet, send a message to any of
+                  your friends!
+                </Text>
                 <Pressable
-                  style={styles.conversationButton}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/conversation/[id]",
-                      params: { id: conversation.id },
-                    })
-                  }
+                  style={styles.startConversationButton}
+                  onPress={() => router.push("/friends")}
                 >
-                  <View style={styles.conversationInfo}>
-                    <Text style={styles.conversationName}>
-                      {conversation.name}
-                    </Text>
-                    <Text style={styles.recentMessage} numberOfLines={1}>
-                      {getLatestMessage(conversation.id)}
-                    </Text>
-                  </View>
+                  <Text style={styles.startConversationButtonText}>
+                    Start Conversation
+                  </Text>
                 </Pressable>
               </View>
-            ))}
-          </View>
+            )}
+          {!isGettingConversations &&
+            !conversationsLoadError &&
+            conversations.length > 0 && (
+              <View style={styles.recentConversations}>
+                {conversations.map((conversation) => (
+                  <View
+                    key={conversation.conversationId}
+                    style={styles.conversation}
+                  >
+                    <Pressable
+                      style={styles.conversationButton}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/conversation/[id]",
+                          params: { id: conversation.conversationId },
+                        })
+                      }
+                    >
+                      <View style={styles.conversationInfo}>
+                        <Text style={styles.conversationName}>
+                          {conversation.title ??
+                            conversation.displayName ??
+                            "Conversation"}
+                        </Text>
+                        <Text style={styles.recentMessage} numberOfLines={1}>
+                          {conversation.lastMessage ??
+                            "No messages, say hello!"}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -135,6 +119,26 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#000",
     marginBottom: 10,
+  },
+  conversationsErrorText: {
+    fontSize: 24,
+    paddingHorizontal: 10,
+    textAlign: "center",
+  },
+  noConversationsText: { fontSize: 18, paddingHorizontal: 10 },
+  startConversationButton: {
+    backgroundColor: "#FFF",
+    width: "90%",
+    alignSelf: "center",
+    padding: 10,
+    borderRadius: 10,
+    marginTop: 10,
+    borderWidth: 1,
+  },
+  startConversationButtonText: {
+    textAlign: "center",
+    fontSize: 24,
+    fontWeight: 500,
   },
   recentConversations: {
     backgroundColor: "#00000030",
