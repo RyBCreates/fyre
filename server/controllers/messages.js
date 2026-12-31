@@ -55,14 +55,27 @@ const getMessages = async (req, res) => {
            m.conversation_id,
            m.sender_id,
            m.content,
-           m.time_sent
-       FROM messages AS m
-       JOIN conversation_participants AS cp
-           ON m.conversation_id = cp.conversation_id
-       WHERE cp.user_id = $1
-           AND cp.conversation_id = $2
-           AND cp.left_at IS NULL
-           AND (
+           m.time_sent,
+           mr.read_at
+      FROM messages AS m
+      JOIN conversation_participants AS cp
+          ON m.conversation_id = cp.conversation_id
+      JOIN conversations AS c
+          ON c.conversation_id = m.conversation_id
+      LEFT JOIN message_receipts AS mr
+          ON mr.message_id = m.message_id
+          AND mr.conversation_id = m.conversation_id
+          AND m.sender_id = $1
+          AND c.conversation_type = 'direct'
+          AND mr.user_id = 
+              CASE
+                  WHEN c.user_a_id = $1 THEN c.user_b_id
+                  ELSE c.user_a_id
+              END
+      WHERE cp.user_id = $1
+          AND cp.conversation_id = $2
+          AND cp.left_at IS NULL
+          AND (
                $3::uuid IS NULL
                OR (m.time_sent, m.message_id)
                    < ($4::timestamptz, $3::uuid)
@@ -82,6 +95,7 @@ const getMessages = async (req, res) => {
         conversationId: message.conversation_id,
         senderId: message.sender_id,
         timeSent: message.time_sent,
+        readAt: message.read_at,
       };
     });
 
@@ -208,6 +222,7 @@ const sendMessage = async (req, res) => {
         senderId: savedRow.sender_id,
         content: savedRow.content,
         timeSent: savedRow.time_sent,
+        readAt: null,
       };
 
       await client.query("COMMIT");

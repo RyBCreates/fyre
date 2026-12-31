@@ -89,19 +89,26 @@ function ConversationContent({ conversationId }: { conversationId: string }) {
         renderItem={({ item }) => {
           const isMine = item.senderId === currentUser?.userId;
           return (
-            <View
-              style={[
-                styles.messageBubble,
-                isMine ? styles.sentMessage : styles.receivedMessage,
-              ]}
-            >
-              <Text
-                style={
-                  isMine ? styles.sentMessageText : styles.receivedMessageText
-                }
+            <View>
+              <View
+                style={[
+                  styles.messageBubble,
+                  isMine ? styles.sentMessage : styles.receivedMessage,
+                ]}
               >
-                {item.content}
-              </Text>
+                <Text
+                  style={
+                    isMine ? styles.sentMessageText : styles.receivedMessageText
+                  }
+                >
+                  {item.content}
+                </Text>
+              </View>
+              {isMine && (
+                <Text style={styles.messageStatus}>
+                  {item.readAt ? `Read: ${item.readAt}` : "Sent"}
+                </Text>
+              )}
             </View>
           );
         }}
@@ -164,6 +171,11 @@ const styles = StyleSheet.create({
   },
   receivedMessageText: {
     color: "#FFFFFF",
+  },
+  messageStatus: {
+    alignSelf: "flex-end",
+    fontSize: 12,
+    marginTop: 2,
   },
   messageInputContainer: { flexDirection: "row", gap: 10, width: "90%" },
   messageInput: {

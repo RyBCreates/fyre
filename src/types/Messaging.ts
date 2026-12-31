@@ -22,6 +22,7 @@ export type Message = {
   senderId: string;
   content: string;
   timeSent: string;
+  readAt: string | null;
 };
 
 export type PaginatedMessages = {
