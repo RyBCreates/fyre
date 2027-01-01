@@ -4,6 +4,7 @@ import {
   loginUser,
   logoutUser,
 } from "@/services/authAPI";
+import { socket } from "@/services/socket";
 import type { CurrentUserResponse } from "@/types/Auth";
 import * as SecureStore from "expo-secure-store";
 import type { ReactNode } from "react";
@@ -75,6 +76,54 @@ export default function AuthProvider({ children }: AuthProviderProps) {
 
     restoreSession();
   }, []);
+
+  const currentUserId = currentUser?.userId;
+
+  useEffect(() => {
+    if (!isLoggedIn || !currentUserId || isCheckingSession) {
+      return;
+    }
+
+    let isActive = true;
+
+    const connectSocket = async () => {
+      try {
+        const token = await SecureStore.getItemAsync("fyre_session_token");
+
+        if (!token || !isActive) {
+          return;
+        }
+
+        socket.auth = { token };
+        socket.connect();
+      } catch (error) {
+        console.error("Unable to connect socket", error);
+      }
+    };
+
+    const handleConnect = () => {
+      console.log("Socket connected");
+    };
+
+    const handleConnectError = (error: Error) => {
+      console.error("Socket connection failed", error.message);
+    };
+
+    socket.on("connect", handleConnect);
+    socket.on("connect_error", handleConnectError);
+
+    connectSocket();
+
+    return () => {
+      isActive = false;
+
+      socket.off("connect", handleConnect);
+      socket.off("connect_error", handleConnectError);
+
+      socket.disconnect();
+      socket.auth = {};
+    };
+  }, [isLoggedIn, currentUserId, isCheckingSession]);
 
   return (
     <AuthContext.Provider

@@ -30,3 +30,12 @@ export type PaginatedMessages = {
   hasMore: boolean;
   nextCursor: string | null;
 };
+
+export type MessageReadEvent = {
+  conversationId: string;
+  readerId: string;
+  receipts: {
+    messageId: string;
+    readAt: string;
+  }[];
+};

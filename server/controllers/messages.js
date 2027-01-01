@@ -227,6 +227,16 @@ const sendMessage = async (req, res) => {
 
       await client.query("COMMIT");
 
+      try {
+        const io = req.app.get("io");
+
+        io.to(`user:${userId}`)
+          .to(`user:${otherUserId}`)
+          .emit("message:new", newMessage);
+      } catch (error) {
+        console.error("Failed to broadcast message", error);
+      }
+
       return res.status(201).json(newMessage);
     } catch (error) {
       await client.query("ROLLBACK");
@@ -314,13 +324,44 @@ const markMessagesAsRead = async (req, res) => {
         ON CONFLICT            
             (message_id, user_id)          
         DO NOTHING
+        RETURNING message_id, read_at
         `,
         [messageIds, conversationId, userId],
       );
 
       const markedCount = insertedReadMessage.rowCount;
 
+      const receipts = insertedReadMessage.rows.map((message) => {
+        return { messageId: message.message_id, readAt: message.read_at };
+      });
+
+      const conversation = existingMember.rows[0];
+
+      const otherUserId =
+        conversation.user_a_id === userId
+          ? conversation.user_b_id
+          : conversation.user_a_id;
+
       await client.query("COMMIT");
+
+      try {
+        if (
+          conversation.conversation_type === "direct" &&
+          receipts.length > 0
+        ) {
+          const io = req.app.get("io");
+
+          io.to(`user:${userId}`)
+            .to(`user:${otherUserId}`)
+            .emit("message:read", {
+              conversationId,
+              readerId: userId,
+              receipts,
+            });
+        }
+      } catch (error) {
+        console.error("Failed to broadcast read receipts", error);
+      }
       return res.status(200).json({ markedCount });
     } catch (error) {
       await client.query("ROLLBACK");

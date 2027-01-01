@@ -1,12 +1,34 @@
 import {
-    getMessages,
-    markMessagesAsRead,
-    sendMessage,
+  getMessages,
+  markMessagesAsRead,
+  sendMessage,
 } from "@/services/messagingAPI";
-import type { Message } from "@/types/Messaging";
+import { socket } from "@/services/socket";
+import type {
+  Message,
+  MessageReadEvent,
+} from "@/types/Messaging";
 import { useFocusEffect } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { useCallback, useRef, useState } from "react";
+
+type ConversationSession = {
+  conversationId: string;
+  userId: string | undefined;
+  nextCursor: string | null;
+  isLoading: boolean;
+  pendingMessages: Message[] | null;
+  readReceipts: Map<string, string>;
+};
+
+function applyReadReceipt(
+  message: Message,
+  receipts: Map<string, string>,
+): Message {
+  const readAt = receipts.get(message.messageId);
+
+  return readAt ? { ...message, readAt } : message;
+}
 
 export function useMessages(
   conversationId: string,
@@ -15,32 +37,33 @@ export function useMessages(
   const [messages, setMessages] = useState<Message[]>([]);
   const [isGettingMessages, setIsGettingMessages] = useState(true);
   const [messagesLoadError, setMessagesLoadError] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-
   const [isSendingMessage, setIsSendingMessage] = useState(false);
+  const [isLoadingOlderMessages, setIsLoadingOlderMessages] =
+    useState(false);
 
-  const [isLoadingOlderMessages, setIsLoadingOlderMessages] = useState(false);
+  const [refreshVersion, setRefreshVersion] = useState(0);
 
-  const paginationRef = useRef<{
-    nextCursor: string | null;
-    isLoading: boolean;
-  } | null>(null);
+  const paginationRef = useRef<ConversationSession | null>(null);
+  const sendingRef = useRef(false);
 
   const markIncomingMessagesAsRead = useCallback(
     async (loadedMessages: Message[], token: string) => {
       if (!currentUserId) {
         return;
       }
+
       try {
         const incomingMessageIds = loadedMessages
           .filter((message) => message.senderId !== currentUserId)
           .map((message) => message.messageId);
 
-        if (incomingMessageIds.length === 0) {
-          return;
+        for (let i = 0; i < incomingMessageIds.length; i += 100) {
+          await markMessagesAsRead(
+            conversationId,
+            incomingMessageIds.slice(i, i + 100),
+            token,
+          );
         }
-        await markMessagesAsRead(conversationId, incomingMessageIds, token);
       } catch (error) {
         console.error("Failure to update messages as read", error);
       }
@@ -48,43 +71,156 @@ export function useMessages(
     [conversationId, currentUserId],
   );
 
+  const addMessage = useCallback((newMessage: Message) => {
+    const session = paginationRef.current;
+
+    if (
+      !session ||
+      newMessage.conversationId !== session.conversationId
+    ) {
+      return;
+    }
+
+    if (session.pendingMessages !== null) {
+      session.pendingMessages.push(newMessage);
+      return;
+    }
+
+    const updatedMessage = applyReadReceipt(
+      newMessage,
+      session.readReceipts,
+    );
+
+    setMessages((previousMessages) => {
+      const alreadyExists = previousMessages.some(
+        (message) => message.messageId === updatedMessage.messageId,
+      );
+
+      if (alreadyExists) {
+        return previousMessages;
+      }
+
+      return [updatedMessage, ...previousMessages];
+    });
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       let isActive = true;
+      let sessionToken: string | null = null;
 
-      const paginationSession = {
-        nextCursor: null as string | null,
+      const session: ConversationSession = {
+        conversationId,
+        userId: currentUserId,
+        nextCursor: null,
         isLoading: false,
+        pendingMessages: [],
+        readReceipts: new Map(),
       };
 
-      paginationRef.current = paginationSession;
+      paginationRef.current = session;
 
       setIsLoadingOlderMessages(false);
+
+      const handleNewMessage = (newMessage: Message) => {
+        if (
+          !isActive ||
+          newMessage.conversationId !== conversationId
+        ) {
+          return;
+        }
+
+        addMessage(newMessage);
+
+        if (session.pendingMessages === null && sessionToken) {
+          void markIncomingMessagesAsRead([newMessage], sessionToken);
+        }
+      };
+
+      const handleReadReceipt = (event: MessageReadEvent) => {
+        if (
+          !isActive ||
+          !currentUserId ||
+          event.conversationId !== conversationId ||
+          event.readerId === currentUserId
+        ) {
+          return;
+        }
+
+        const receivedReceipts = new Map<string, string>();
+
+        for (const receipt of event.receipts) {
+          session.readReceipts.set(
+            receipt.messageId,
+            receipt.readAt,
+          );
+
+          receivedReceipts.set(
+            receipt.messageId,
+            receipt.readAt,
+          );
+        }
+
+        setMessages((previousMessages) =>
+          previousMessages.map((message) =>
+            message.senderId === currentUserId
+              ? applyReadReceipt(message, receivedReceipts)
+              : message,
+          ),
+        );
+      };
+
+      const handleReconnect = () => {
+        if (isActive) {
+          setRefreshVersion((previous) => previous + 1);
+        }
+      };
 
       const loadUserMessages = async () => {
         try {
           setIsGettingMessages(true);
           setMessagesLoadError(false);
 
-          const token = await SecureStore.getItemAsync("fyre_session_token");
+          const token =
+            await SecureStore.getItemAsync("fyre_session_token");
 
           if (!token) {
             throw new Error("No authentication token found");
           }
 
-          const currentMessages = await getMessages(conversationId, token);
+          const currentMessages = await getMessages(
+            conversationId,
+            token,
+          );
 
-          if (isActive) {
-            setMessages(currentMessages.messages);
-            setHasMore(currentMessages.hasMore);
-            setNextCursor(currentMessages.nextCursor);
+          if (!isActive) {
+            return;
+          }
 
-            await markIncomingMessagesAsRead(currentMessages.messages, token);
+          sessionToken = token;
 
-            if (isActive) {
-              paginationSession.nextCursor = currentMessages.nextCursor;
+          const initialMessages = [...currentMessages.messages];
+
+          for (const message of session.pendingMessages ?? []) {
+            const alreadyExists = initialMessages.some(
+              (item) => item.messageId === message.messageId,
+            );
+
+            if (!alreadyExists) {
+              initialMessages.unshift(message);
             }
           }
+
+          session.pendingMessages = null;
+          session.nextCursor = currentMessages.nextCursor;
+
+          const updatedMessages = initialMessages.map((message) =>
+            applyReadReceipt(message, session.readReceipts),
+          );
+
+          setMessages(updatedMessages);
+
+          await markIncomingMessagesAsRead(updatedMessages, token);
         } catch (error) {
           if (isActive) {
             setMessagesLoadError(true);
@@ -96,26 +232,53 @@ export function useMessages(
         }
       };
 
-      loadUserMessages();
+      socket.on("message:new", handleNewMessage);
+      socket.on("message:read", handleReadReceipt);
+      socket.on("connect", handleReconnect);
+
+      void loadUserMessages();
 
       return () => {
         isActive = false;
-        paginationRef.current = null;
+
+        if (paginationRef.current === session) {
+          paginationRef.current = null;
+        }
+
+        socket.off("message:new", handleNewMessage);
+        socket.off("message:read", handleReadReceipt);
+        socket.off("connect", handleReconnect);
       };
-    }, [conversationId, currentUserId, markIncomingMessagesAsRead]),
+    }, [
+      conversationId,
+      currentUserId,
+      markIncomingMessagesAsRead,
+      addMessage,
+      refreshVersion,
+    ]),
   );
 
   const sendNewMessage = async (content: string) => {
     const normalizedContent = content.trim();
 
-    if (normalizedContent === "") {
+    if (!normalizedContent) {
       throw new Error("Content must not be blank");
     }
 
-    try {
-      setIsSendingMessage(true);
+    if (sendingRef.current) {
+      throw new Error("A message is already being sent");
+    }
 
-      const token = await SecureStore.getItemAsync("fyre_session_token");
+    if (!paginationRef.current) {
+      throw new Error("Conversation is not active");
+    }
+
+    sendingRef.current = true;
+    setIsSendingMessage(true);
+
+    try {
+      const token =
+        await SecureStore.getItemAsync("fyre_session_token");
 
       if (!token) {
         throw new Error("No authentication token found");
@@ -127,8 +290,16 @@ export function useMessages(
         token,
       );
 
-      setMessages((previousMessages) => [sentMessage, ...previousMessages]);
+      const session = paginationRef.current;
+
+      if (
+        session?.conversationId === conversationId &&
+        session.userId === currentUserId
+      ) {
+        addMessage(sentMessage);
+      }
     } finally {
+      sendingRef.current = false;
       setIsSendingMessage(false);
     }
   };
@@ -152,7 +323,8 @@ export function useMessages(
     setIsLoadingOlderMessages(true);
 
     try {
-      const token = await SecureStore.getItemAsync("fyre_session_token");
+      const token =
+        await SecureStore.getItemAsync("fyre_session_token");
 
       if (!token) {
         throw new Error("No authentication token found");
@@ -162,21 +334,33 @@ export function useMessages(
         return;
       }
 
-      const olderMessages = await getMessages(conversationId, token, cursor);
+      const olderMessages = await getMessages(
+        conversationId,
+        token,
+        cursor,
+      );
 
       if (paginationRef.current !== session) {
         return;
       }
 
-      setMessages((previousMessages) => [
-        ...previousMessages,
-        ...olderMessages.messages,
-      ]);
+      const updatedMessages = olderMessages.messages.map(
+        (message) => applyReadReceipt(message, session.readReceipts),
+      );
+
+      setMessages((previousMessages) => {
+        const existingIds = new Set(
+          previousMessages.map((message) => message.messageId),
+        );
+
+        const uniqueOlderMessages = updatedMessages.filter(
+          (message) => !existingIds.has(message.messageId),
+        );
+
+        return [...previousMessages, ...uniqueOlderMessages];
+      });
 
       session.nextCursor = olderMessages.nextCursor;
-
-      setHasMore(olderMessages.hasMore);
-      setNextCursor(olderMessages.nextCursor);
 
       await markIncomingMessagesAsRead(olderMessages.messages, token);
     } catch (error) {
@@ -188,6 +372,7 @@ export function useMessages(
       }
     }
   };
+
   return {
     messages,
     isGettingMessages,
