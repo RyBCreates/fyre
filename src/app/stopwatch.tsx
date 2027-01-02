@@ -1,63 +1,41 @@
+import { useLocationTracking } from "@/hooks/useLocationTracking";
+import type { Activity } from "@/types/Activity";
+import { formatDuration } from "@/utils/formatDuration";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-import type { Activity } from "@/types/Activity";
+import { useStopwatch } from "../hooks/useStopwatch";
 
 export default function StopWatch() {
   const router = useRouter();
 
-  const [elapsedMilliseconds, setElapsedMilliseconds] = useState(0);
-  const [isRunning, setIsRunning] = useState(false);
-  const startTimeRef = useRef<number | null>(null);
-  const hundredths = Math.floor((elapsedMilliseconds % 1000) / 10);
-  const seconds = Math.floor((elapsedMilliseconds / 1000) % 60);
-  const minutes = Math.floor((elapsedMilliseconds / 60000) % 60);
-  const hours = Math.floor((elapsedMilliseconds / 3600000) % 24);
-  const days = Math.floor(elapsedMilliseconds / 86400000);
+  const {
+    elapsedMilliseconds,
+    isRunning,
+    laps,
+    startStopwatch,
+    pauseStopwatch,
+    resetStopwatch,
+    increaseLap,
+  } = useStopwatch();
 
-  const formattedHundredths = String(hundredths).padStart(2, "0");
-  const formattedSeconds = String(seconds).padStart(2, "0");
-  const formattedMinutes = String(minutes).padStart(2, "0");
-  const formattedHours = String(hours).padStart(2, "0");
+  const { distanceMeters, startTracking, resetTracking } =
+    useLocationTracking();
 
-  useEffect(() => {
-    if (!isRunning) {
-      return;
-    }
-    const interval = setInterval(() => {
-      if (startTimeRef.current !== null) {
-        setElapsedMilliseconds(Date.now() - startTimeRef.current);
-      }
-    }, 50);
+  const { days, time } = formatDuration(elapsedMilliseconds);
 
-    return () => {
-      clearInterval(interval);
-    };
-  }, [isRunning]);
-
-  const handleToggle = () => {
-    if (isRunning) {
-      if (startTimeRef.current !== null) {
-        setElapsedMilliseconds(Date.now() - startTimeRef.current);
-      }
-      setIsRunning(false);
-    } else {
-      startTimeRef.current = Date.now() - elapsedMilliseconds;
-      setIsRunning(true);
-    }
-  };
+  const hasStarted = elapsedMilliseconds > 0;
 
   const handleFinishRun = () => {
-    let finalDuration = elapsedMilliseconds;
-
-    if (isRunning && startTimeRef.current !== null) {
-      finalDuration = Date.now() - startTimeRef.current;
-    }
-    setElapsedMilliseconds(finalDuration);
-    setIsRunning(false);
+    const finalDuration = pauseStopwatch();
 
     Alert.alert("Finish Run?", "Do you want to finish this run?", [
       { text: "Cancel", style: "cancel" },
@@ -67,11 +45,10 @@ export default function StopWatch() {
           const finishedActivity: Activity = {
             id: String(Date.now()),
             type: "run",
-            distanceMiles: 0,
+            distanceMiles: 1,
             completedAt: new Date().toISOString(),
             durationMilliseconds: finalDuration,
           };
-          console.log("Finished Activity!", finishedActivity);
 
           try {
             let userData;
@@ -87,6 +64,7 @@ export default function StopWatch() {
             }
             const updatedData = {
               ...userData,
+              miles: userData.miles + 1,
               totalRuns: userData.totalRuns + 1,
               activities: [...userData.activities, finishedActivity],
             };
@@ -94,7 +72,6 @@ export default function StopWatch() {
               "fyreUserData",
               JSON.stringify(updatedData),
             );
-
             router.back();
           } catch (error) {
             console.error("There was an error saving this activity", error);
@@ -109,23 +86,53 @@ export default function StopWatch() {
       <Text style={styles.title}>Run in Progress</Text>
       <View style={styles.timer}>
         {days > 0 && <Text style={styles.timerDays}>{days}d</Text>}
-        <Text style={styles.timerHours}>
-          {formattedHours}:{formattedMinutes}:{formattedSeconds}.
-          {formattedHundredths}
-        </Text>
+        <Text style={styles.timerHours}>{time} </Text>
       </View>
-      <Pressable style={styles.pauseButton} onPress={handleToggle}>
-        <Text style={styles.pauseButtonText}>
-          {isRunning
-            ? "Pause"
-            : elapsedMilliseconds === 0
-              ? "Start Run"
-              : "Resume"}
-        </Text>
-      </Pressable>
-      <Pressable style={styles.finishButton} onPress={handleFinishRun}>
-        <Text style={styles.finishButtonText}>Finish Run</Text>
-      </Pressable>
+      <View style={styles.stopwatchButtonContainer}>
+        <Pressable
+          style={styles.stopwatchButton}
+          onPress={isRunning ? increaseLap : resetStopwatch}
+          disabled={!isRunning && !hasStarted}
+        >
+          <Text style={styles.stopwatchButtonText}>
+            {isRunning ? "Lap" : hasStarted ? "Reset" : "Lap"}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          style={styles.stopwatchButton}
+          onPress={isRunning ? pauseStopwatch : startStopwatch}
+        >
+          <Text style={styles.stopwatchButtonText}>
+            {isRunning ? "Pause" : hasStarted ? "Resume" : "Start Run"}
+          </Text>
+        </Pressable>
+      </View>
+      <FlatList
+        style={styles.lapList}
+        data={laps}
+        keyExtractor={(lap) => {
+          return String(lap.lapId);
+        }}
+        renderItem={({ item: lap }) => {
+          const { days: lapDays, time: lapTime } = formatDuration(lap.time);
+
+          return (
+            <Text style={styles.stopwatchLapText}>
+              Lap {lap.lapNumber}: {lapDays > 0 ? `${lapDays}d ` : ""}
+              {lapTime}
+            </Text>
+          );
+        }}
+      ></FlatList>
+      {hasStarted && (
+        <Pressable
+          style={[styles.stopwatchButton, styles.stopwatchFinishRunButton]}
+          onPress={handleFinishRun}
+        >
+          <Text style={styles.stopwatchButtonText}>Finish Run</Text>
+        </Pressable>
+      )}
     </SafeAreaView>
   );
 }
@@ -143,20 +150,20 @@ const styles = StyleSheet.create({
   timer: { flexDirection: "row", gap: 12, alignItems: "center" },
   timerDays: { fontSize: 60, color: "#FFF" },
   timerHours: { fontSize: 60, color: "#FFF" },
-  pauseButton: {
-    backgroundColor: "#FFF",
-    padding: 20,
-    borderRadius: 10,
+  stopwatchButtonContainer: {
+    width: "80%",
+    flexDirection: "row",
+    justifyContent: "space-between",
   },
-  pauseButtonText: {
+  stopwatchButton: { backgroundColor: "#FFF", padding: 20, borderRadius: 10 },
+  stopwatchButtonText: {
     fontSize: 30,
+    textAlign: "center",
   },
-  finishButton: {
-    backgroundColor: "#FFF",
-    padding: 20,
-    borderRadius: 10,
+  lapList: { flex: 1, width: "80%" },
+  stopwatchLapText: {
+    fontSize: 18,
+    textAlign: "center",
   },
-  finishButtonText: {
-    fontSize: 30,
-  },
+  stopwatchFinishRunButton: { width: "80%" },
 });
